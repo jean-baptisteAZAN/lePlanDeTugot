@@ -4,35 +4,57 @@ import type { AppUser } from '@/features/users/api';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
-export async function notifyPartner(
-  place: Pick<Place, 'id' | 'name' | 'category'>,
+type PartnerMessage = {
+  title: string;
+  body: string;
+  data: Record<string, string>;
+};
+
+async function sendToPartner(
   users: readonly AppUser[],
   myUid: string,
-  cityName: string | null,
+  build: (senderName: string) => PartnerMessage,
 ): Promise<void> {
   try {
     const me = users.find((appUser) => appUser.id === myUid);
     const partner = users.find((appUser) => appUser.id !== myUid);
     if (!partner?.expoPushToken) return;
 
-    const categoryLabel = CATEGORY_BY_KEY[place.category].label;
-    const details = cityName ? `${categoryLabel}, ${cityName}` : categoryLabel;
-
+    const message = build(me?.displayName ?? 'Quelqu’un');
     const response = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        to: partner.expoPushToken,
-        title: 'Nouveau lieu',
-        body: `${me?.displayName ?? 'Quelqu’un'} a ajouté ${place.name} (${details})`,
-        sound: 'default',
-        data: { placeId: place.id },
-      }),
+      body: JSON.stringify({ to: partner.expoPushToken, sound: 'default', ...message }),
     });
     if (!response.ok) {
       console.warn('Expo push failed', response.status, await response.text());
     }
   } catch (error) {
-    console.warn('notifyPartner failed', error);
+    console.warn('Partner push failed', error);
   }
+}
+
+export function notifyPartner(
+  place: Pick<Place, 'id' | 'name' | 'category'>,
+  users: readonly AppUser[],
+  myUid: string,
+  cityName: string | null,
+): Promise<void> {
+  return sendToPartner(users, myUid, (senderName) => {
+    const categoryLabel = CATEGORY_BY_KEY[place.category].label;
+    const details = cityName ? `${categoryLabel}, ${cityName}` : categoryLabel;
+    return {
+      title: 'Nouveau lieu',
+      body: `${senderName} a ajouté ${place.name} (${details})`,
+      data: { placeId: place.id },
+    };
+  });
+}
+
+export function notifyPartnerVideo(videoTitle: string, users: readonly AppUser[], myUid: string): Promise<void> {
+  return sendToPartner(users, myUid, (senderName) => ({
+    title: 'Nouvelle vidéo',
+    body: `${senderName} a partagé une vidéo : ${videoTitle}`,
+    data: { screen: 'videos' },
+  }));
 }

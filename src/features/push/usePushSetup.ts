@@ -24,10 +24,13 @@ export function usePushSetup(): void {
 
   useEffect(() => {
     if (!uid || seen !== true || !ready || !lastResponse) return;
-    const placeId = lastResponse.notification.request.content.data?.placeId;
+    const data = lastResponse.notification.request.content.data;
+    const placeId = data?.placeId;
     Notifications.clearLastNotificationResponse();
     if (typeof placeId === 'string') {
       router.push({ pathname: '/place/[id]', params: { id: placeId } });
+    } else if (data?.screen === 'videos') {
+      router.navigate('/videos');
     }
   }, [uid, seen, ready, lastResponse]);
 }

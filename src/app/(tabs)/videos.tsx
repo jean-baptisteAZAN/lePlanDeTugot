@@ -4,6 +4,8 @@ import { Alert, FlatList, Image, Linking, Pressable, StyleSheet, Text, TextInput
 
 import { Button } from '@/components/Button';
 import { CenteredMessage } from '@/components/CenteredMessage';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { notifyPartnerVideo } from '@/features/push/notifyPartner';
 import { useUsers } from '@/features/users/UsersProvider';
 import { createVideo, deleteVideo, type Video, VIDEO_COMMENT_MAX, VIDEO_TITLE_MAX } from '@/features/videos/api';
 import { useVideos } from '@/features/videos/useVideos';
@@ -11,8 +13,9 @@ import { fetchVideoInfo, parseVideoId, watchUrl } from '@/features/videos/youtub
 import { colors, fonts, hardShadow, radius, spacing, stroke } from '@/theme';
 
 export default function VideosScreen() {
+  const { user } = useAuth();
   const { videos, loading, error } = useVideos();
-  const { usersById } = useUsers();
+  const { users, usersById } = useUsers();
   const [link, setLink] = useState('');
   const [comment, setComment] = useState('');
   const [manualTitle, setManualTitle] = useState('');
@@ -50,14 +53,18 @@ export default function VideosScreen() {
         Alert.alert('Titre introuvable', 'YouTube n’a pas répondu, ajoute le titre à la main.');
         return;
       }
+      const title = (info?.title ?? trimmedTitle).slice(0, VIDEO_TITLE_MAX);
       await createVideo({
         videoId,
         url: watchUrl(videoId),
-        title: (info?.title ?? trimmedTitle).slice(0, VIDEO_TITLE_MAX),
+        title,
         channel: info?.channel ?? null,
         thumbnailUrl: info?.thumbnailUrl ?? null,
         comment: trimmedComment.length > 0 ? trimmedComment.slice(0, VIDEO_COMMENT_MAX) : null,
       });
+      if (user) {
+        void notifyPartnerVideo(title, users, user.uid);
+      }
       reset();
     } catch (cause) {
       console.warn('Video save failed', cause);
