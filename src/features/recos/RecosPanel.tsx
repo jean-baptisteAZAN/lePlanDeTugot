@@ -13,7 +13,7 @@ import { colors, fonts, spacing } from '@/theme';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
-export default function RecosScreen() {
+export function RecosPanel() {
   const { user } = useAuth();
   const { places, loading: placesLoading } = usePlaces();
   const { activeCity } = useCities();
@@ -97,6 +97,7 @@ export default function RecosScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.ink} />}
     >
+      <Text style={styles.city}>Dans {activeCity.name}</Text>
       {loadState === 'error' ? (
         <Text style={styles.message}>Recos indisponibles. Tire vers le bas pour réessayer.</Text>
       ) : null}
@@ -129,6 +130,12 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xl * 2,
+  },
+  city: {
+    marginBottom: spacing.lg,
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    color: colors.inkMuted,
   },
   message: {
     marginTop: spacing.xl,

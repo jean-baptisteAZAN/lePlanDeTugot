@@ -66,14 +66,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="recos"
-        options={{
-          title: 'Recos',
-          headerTitle: () => <CitySwitcher />,
-          tabBarIcon: ({ color, size }) => <Ionicons name="sparkles-outline" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
         name="balcon"
         options={{
           title: 'Balcon',
