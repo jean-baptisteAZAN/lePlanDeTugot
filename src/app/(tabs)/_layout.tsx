@@ -87,6 +87,14 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="logo-youtube" size={size} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="cave"
+        options={{
+          title: 'Cave',
+          headerTitle: 'Dans ma cave il y a…',
+          tabBarIcon: ({ color, size }) => <Ionicons name="wine-outline" size={size} color={color} />,
+        }}
+      />
     </Tabs>
   );
 }

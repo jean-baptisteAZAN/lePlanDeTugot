@@ -31,6 +31,8 @@ export function usePushSetup(): void {
       router.push({ pathname: '/place/[id]', params: { id: placeId } });
     } else if (data?.screen === 'videos') {
       router.navigate('/videos');
+    } else if (data?.screen === 'cave') {
+      router.navigate('/cave');
     }
   }, [uid, seen, ready, lastResponse]);
 }

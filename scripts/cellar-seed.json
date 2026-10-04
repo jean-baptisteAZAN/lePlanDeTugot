@@ -1,0 +1,56 @@
+[
+  { "name": "Château Godeau (cuvée du château ou cuvée Polyphonie), tous millésimes", "category": "Bordeaux rouge", "note": null },
+  { "name": "Éléonore du Château Teynac 2021", "category": "Bordeaux rouge", "note": null },
+  { "name": "Le Grand Verdus cuvée réserve", "category": "Bordeaux rouge", "note": null },
+  { "name": "Le Petit Haut Lafitte 2017 ou 2018, Château Smith Haut Lafitte", "category": "Bordeaux rouge", "note": null },
+  { "name": "Château l’Évangile", "category": "Bordeaux rouge", "note": null },
+  { "name": "Château Hyon La Fleur", "category": "Bordeaux rouge", "note": "Coup de cœur, très grand vin, confidentiel" },
+  { "name": "Amiral de Beychevelle 2019", "category": "Bordeaux rouge", "note": null },
+  { "name": "Château Bourgneuf Pomerol 2017", "category": "Bordeaux rouge", "note": null },
+
+  { "name": "Château Carbonnieux blanc", "category": "Bordeaux blanc", "note": null },
+  { "name": "R de Rieussec, Château Rieussec", "category": "Bordeaux blanc", "note": null },
+
+  { "name": "Château Rieussec", "category": "Sauternes", "note": null },
+  { "name": "Château Guiraud", "category": "Sauternes", "note": null },
+  { "name": "Château Lamourette", "category": "Sauternes", "note": null },
+  { "name": "Château d’Yquem", "category": "Sauternes", "note": "Si tu veux investir" },
+
+  { "name": "Domaine de la Seigneurie, Saumur-Champigny", "category": "Loire", "note": null },
+  { "name": "Quarts de Chaume, La Part du Seigneur (liquoreux)", "category": "Loire", "note": null },
+  { "name": "Cuvée Silex, Fournier Père et Fils, Sancerre", "category": "Loire", "note": null },
+  { "name": "Domaine de la Grange Tiphaine, Clef de Sol blanc", "category": "Loire", "note": null },
+
+  { "name": "Dessus les Gollardes, Domaine Lebreuil", "category": "Bourgogne", "note": null },
+  { "name": "Petit Chablis 2018, Domaine Hamelin", "category": "Bourgogne", "note": null },
+  { "name": "Pouilly-Fuissé 2015, Clos de France, Roger Lassarat", "category": "Bourgogne", "note": null },
+  { "name": "Le Puy de l’Ours, Les Folettes, Jean et Juliette Orsoni", "category": "Bourgogne", "note": null },
+  { "name": "Chablis 2017, Jean-Paul et Benoît Droin", "category": "Bourgogne", "note": null },
+  { "name": "Meursault, Vincent Bouzereau", "category": "Bourgogne", "note": null },
+
+  { "name": "Château Thivin, Reverdon 2022", "category": "Rhône", "note": null },
+  { "name": "Saint-Joseph, Pierre Gonon", "category": "Rhône", "note": null },
+  { "name": "Château de Vaudieu, Châteauneuf-du-Pape", "category": "Rhône", "note": null },
+  { "name": "Domaine Pierre Usseglio 2010, Châteauneuf-du-Pape", "category": "Rhône", "note": null },
+  { "name": "La Réserve, Xavier Vignon X XII XV, Châteauneuf-du-Pape", "category": "Rhône", "note": null },
+
+  { "name": "La Vigne de la Mère, Château Gourgazaud", "category": "Languedoc blanc", "note": null },
+  { "name": "Le Grenache gris, Château Gourgazaud", "category": "Languedoc blanc", "note": null },
+  { "name": "Domaine La Négly, La Falaise", "category": "Languedoc blanc", "note": null },
+  { "name": "Cigalus blanc, Gérard Bertrand", "category": "Languedoc blanc", "note": null },
+  { "name": "Domaine de Montcalmès", "category": "Languedoc blanc", "note": null },
+
+  { "name": "L’Hospitalitas 2018, Gérard Bertrand", "category": "Languedoc rouge", "note": null },
+  { "name": "Château de Caraguilhes, Solus rouge", "category": "Languedoc rouge", "note": null },
+  { "name": "Domaine de Dernacueillette, Guillaume Boussens 2018", "category": "Languedoc rouge", "note": "Vraie cuvée d’amateur" },
+  { "name": "La Baronnie du Château de Jonquières, Terrasses du Larzac", "category": "Languedoc rouge", "note": null },
+  { "name": "Pic Saint-Loup, Clos Maginiai", "category": "Languedoc rouge", "note": null },
+  { "name": "Cucuniano, Peter Sichel", "category": "Languedoc rouge", "note": "À commander à deux un jour" },
+
+  { "name": "Camin Larredya, La Part d’Avant 2022, Jurançon sec", "category": "Autres appellations France", "note": null },
+  { "name": "Saering Dirler-Cadé, Alsace Grand Cru Riesling 2016", "category": "Autres appellations France", "note": null },
+
+  { "name": "Ijalba Maturana Blanca, Rioja", "category": "Vins du monde", "note": null },
+  { "name": "Dominio del Bendito, El Primer Paso", "category": "Vins du monde", "note": null },
+  { "name": "Monpirone, Barbera d’Asti Superiore 2021", "category": "Vins du monde", "note": null }
+]

@@ -51,6 +51,14 @@ export function notifyPartner(
   });
 }
 
+export function notifyPartnerCellar(itemName: string, users: readonly AppUser[], myUid: string): Promise<void> {
+  return sendToPartner(users, myUid, (senderName) => ({
+    title: 'Nouvelle bouteille',
+    body: `${senderName} a ajouté ${itemName} à la cave`,
+    data: { screen: 'cave' },
+  }));
+}
+
 export function notifyPartnerVideo(videoTitle: string, users: readonly AppUser[], myUid: string): Promise<void> {
   return sendToPartner(users, myUid, (senderName) => ({
     title: 'Nouvelle vidéo',
