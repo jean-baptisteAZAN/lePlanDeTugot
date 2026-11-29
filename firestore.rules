@@ -147,15 +147,44 @@ service cloud.firestore {
         && (!('seen' in data) || data.seen is bool);
     }
 
+    match /films/{filmId} {
+      allow read, delete: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly([
+            'tmdbId', 'mediaType', 'title', 'year', 'posterUrl', 'overview', 'comment', 'seen', 'createdBy', 'createdAt'
+          ])
+        && isValidFilmEditable(request.resource.data)
+        && (request.resource.data.tmdbId == null || request.resource.data.tmdbId is int)
+        && request.resource.data.mediaType in ['movie', 'tv']
+        && (request.resource.data.year == null || request.resource.data.year is int)
+        && (request.resource.data.posterUrl == null
+          || (request.resource.data.posterUrl is string && request.resource.data.posterUrl.size() <= 500))
+        && (request.resource.data.overview == null
+          || (request.resource.data.overview is string && request.resource.data.overview.size() <= 1000))
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'comment', 'seen'])
+        && isValidFilmEditable(request.resource.data);
+    }
+
+    function isValidFilmEditable(data) {
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (data.comment == null || (data.comment is string && data.comment.size() <= 2000))
+        && data.seen is bool;
+    }
+
     match /cellar/{itemId} {
       allow read, delete: if isMember();
       allow update: if isMember()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'category', 'note', 'drunk', 'createdBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'category', 'note', 'drunk', 'wineApiId', 'wine', 'createdBy'])
         && isMemberUid(request.resource.data.createdBy)
         && isValidCellarEditable(request.resource.data);
       allow create: if isMember()
         && request.resource.data.keys().hasOnly([
-            'name', 'kind', 'category', 'pairing', 'note', 'drunk', 'createdBy', 'createdAt'
+            'name', 'kind', 'category', 'pairing', 'note', 'drunk', 'wineApiId', 'wine', 'createdBy', 'createdAt'
           ])
         && isValidCellarEditable(request.resource.data)
         && (request.resource.data.category == null
@@ -174,7 +203,10 @@ service cloud.firestore {
         && (data.note == null || (data.note is string && data.note.size() <= 500))
         && (!('category' in data) || data.category == null
           || (data.category is string && data.category.size() <= 500))
-        && (!('drunk' in data) || data.drunk is bool);
+        && (!('drunk' in data) || data.drunk is bool)
+        && (!('wineApiId' in data) || data.wineApiId == null
+          || (data.wineApiId is string && data.wineApiId.size() <= 100))
+        && (!('wine' in data) || data.wine == null || data.wine is map);
     }
 
     match /users/{uid} {

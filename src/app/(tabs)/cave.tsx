@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -13,28 +14,49 @@ import {
   type CellarItem,
   type CellarKind,
   createCellarItem,
-  deleteCellarItem,
   setCellarDrunk,
-  updateCellarItem,
+  type WineSnapshot,
 } from '@/features/cellar/api';
+import { CELLAR_DETAILS_PLACEHOLDER, CELLAR_KIND_OPTIONS } from '@/features/cellar/CellarEditForm';
 import { CategoryPicker } from '@/features/cellar/CategoryPicker';
 import { type CellarSection, collectCellarCategories, groupCellarItems } from '@/features/cellar/grouping';
 import { useCellar } from '@/features/cellar/useCellar';
-import { buildWineNote, getWineDetails, type WineSearchResult, wineApiEnabled } from '@/features/cellar/wineApi';
+import { normalizeText } from '@/features/cellar/normalize';
+import {
+  buildWineNote,
+  buildWineSnapshot,
+  getWineDetails,
+  type WineSearchResult,
+  wineApiEnabled,
+} from '@/features/cellar/wineApi';
 import { WineSearchField } from '@/features/cellar/WineSearchField';
 import { notifyPartnerCellar } from '@/features/push/notifyPartner';
 import { useUsers } from '@/features/users/UsersProvider';
 import { colors, fonts, hardShadow, radius, spacing, stroke } from '@/theme';
 
-const KIND_OPTIONS: readonly { value: CellarKind; label: string }[] = [
-  { value: 'vin', label: 'Vin' },
-  { value: 'cocktail', label: 'Cocktail' },
-  { value: 'boisson', label: 'Boisson' },
-];
+const KIND_OPTIONS = CELLAR_KIND_OPTIONS;
+const DETAILS_PLACEHOLDER = CELLAR_DETAILS_PLACEHOLDER;
+/** Max wait for the picked wine's details when saving before falling back to the id only. */
+const SNAPSHOT_WAIT_MS = 4000;
 
-const DETAILS_PLACEHOLDER = 'Détails (appellation, accord, note…)';
+/** Wine picked in the add form: its id and the in-flight details request (resolves null on failure). */
+type PickedWine = { id: string; name: string; snapshot: Promise<WineSnapshot | null> };
 
-type Draft = { name: string; kind: CellarKind; category: string; note: string };
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+}
 
 export default function CaveScreen() {
   const { user } = useAuth();
@@ -48,15 +70,13 @@ export default function CaveScreen() {
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showDrunk, setShowDrunk] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>({ name: '', kind: 'vin', category: '', note: '' });
-  const [savingEdit, setSavingEdit] = useState(false);
   // Remounts the CategoryPicker so a category set by a wine pick shows as a chip.
   const [categoryKey, setCategoryKey] = useState(0);
   // Latest form values for async callbacks (wine details), and a token to ignore stale picks.
   const formRef = useRef({ note, category });
   formRef.current = { note, category };
   const pickToken = useRef(0);
+  const pickedWine = useRef<PickedWine | null>(null);
 
   const sections = useMemo(() => groupCellarItems(items, showDrunk), [items, showDrunk]);
   const categories = useMemo(() => collectCellarCategories(items), [items]);
@@ -70,6 +90,7 @@ export default function CaveScreen() {
     setShowDetails(false);
     setAdding(false);
     pickToken.current += 1;
+    pickedWine.current = null;
   }
 
   function handleWinePick(result: WineSearchResult) {
@@ -80,7 +101,13 @@ export default function CaveScreen() {
       setCategoryKey((current) => current + 1);
     }
     const token = ++pickToken.current;
-    getWineDetails(result.id)
+    const request = getWineDetails(result.id);
+    pickedWine.current = {
+      id: result.id,
+      name: result.name.slice(0, CELLAR_NAME_MAX),
+      snapshot: request.then((details) => buildWineSnapshot(details), () => null),
+    };
+    request
       .then((details) => {
         if (token !== pickToken.current || formRef.current.note.trim().length > 0) return;
         const line = buildWineNote(details);
@@ -99,7 +126,19 @@ export default function CaveScreen() {
     setSaving(true);
     try {
       const itemName = trimmedName.slice(0, CELLAR_NAME_MAX);
-      await createCellarItem({ name: itemName, kind, category: category.trim() || null, note: note.trim() || null });
+      // Keep the wineapi.io link only if the name still refers to the picked wine.
+      const picked = pickedWine.current;
+      const linked =
+        kind === 'vin' && picked && normalizeText(itemName).includes(normalizeText(picked.name)) ? picked : null;
+      const wine = linked ? await withTimeout(linked.snapshot, SNAPSHOT_WAIT_MS) : null;
+      await createCellarItem({
+        name: itemName,
+        kind,
+        category: category.trim() || null,
+        note: note.trim() || null,
+        wineApiId: linked?.id ?? null,
+        wine,
+      });
       if (user) {
         void notifyPartnerCellar(itemName, users, user.uid);
       }
@@ -117,53 +156,6 @@ export default function CaveScreen() {
       console.warn('Cellar drunk toggle failed', cause);
       Alert.alert('Oups', 'Impossible de mettre à jour, réessaie.');
     });
-  }
-
-  function startEdit(item: CellarItem) {
-    setDraft({ name: item.name, kind: item.kind, category: item.category ?? '', note: item.note ?? '' });
-    setEditingId(item.id);
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-  }
-
-  async function saveEdit(item: CellarItem) {
-    const draftName = draft.name.trim();
-    if (savingEdit || draftName.length === 0) return;
-    setSavingEdit(true);
-    try {
-      await updateCellarItem(item.id, {
-        name: draftName,
-        kind: draft.kind,
-        category: draft.category.trim() || null,
-        note: draft.note.trim() || null,
-      });
-      setEditingId(null);
-    } catch (cause) {
-      console.warn('Cellar update failed', cause);
-      Alert.alert('Oups', 'Impossible d’enregistrer, réessaie.');
-    } finally {
-      setSavingEdit(false);
-    }
-  }
-
-  function confirmDelete(item: CellarItem) {
-    Alert.alert('Retirer de la cave ?', item.name, [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Retirer',
-        style: 'destructive',
-        onPress: () => {
-          deleteCellarItem(item.id)
-            .then(() => setEditingId((current) => (current === item.id ? null : current)))
-            .catch((cause: unknown) => {
-              console.warn('Cellar delete failed', cause);
-              Alert.alert('Oups', 'Suppression impossible, réessaie.');
-            });
-        },
-      },
-    ]);
   }
 
   function renderForm() {
@@ -232,65 +224,7 @@ export default function CaveScreen() {
     );
   }
 
-  function renderEditCard(item: CellarItem) {
-    return (
-      <View style={[styles.card, styles.editCard]}>
-        <SegmentedControl
-          options={KIND_OPTIONS}
-          value={draft.kind}
-          onChange={(value) => setDraft((current) => ({ ...current, kind: value }))}
-        />
-        <TextInput
-          style={styles.input}
-          value={draft.name}
-          onChangeText={(value) => setDraft((current) => ({ ...current, name: value }))}
-          placeholder="Nom"
-          placeholderTextColor={colors.inkFaint}
-          maxLength={CELLAR_NAME_MAX}
-        />
-        <CategoryPicker
-          value={draft.category}
-          onChange={(value) => setDraft((current) => ({ ...current, category: value }))}
-          kind={draft.kind}
-          existing={categories}
-        />
-        <TextInput
-          style={[styles.input, styles.multiline]}
-          value={draft.note}
-          onChangeText={(value) => setDraft((current) => ({ ...current, note: value }))}
-          placeholder={DETAILS_PLACEHOLDER}
-          placeholderTextColor={colors.inkFaint}
-          maxLength={CELLAR_TEXT_MAX}
-          multiline
-        />
-        <View style={styles.actions}>
-          <Button label="Annuler" variant="secondary" onPress={cancelEdit} style={styles.action} />
-          <Button
-            label="Enregistrer"
-            onPress={() => void saveEdit(item)}
-            loading={savingEdit}
-            disabled={draft.name.trim().length === 0}
-            style={styles.action}
-          />
-        </View>
-        <Pressable
-          onPress={() => confirmDelete(item)}
-          hitSlop={8}
-          style={styles.deleteLink}
-          accessibilityRole="button"
-          accessibilityLabel={`Retirer « ${item.name} » de la cave`}
-        >
-          <Ionicons name="trash-outline" size={16} color={colors.danger} />
-          <Text style={styles.deleteText}>Retirer de la cave</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
   function renderCard(item: CellarItem) {
-    if (item.id === editingId) {
-      return renderEditCard(item);
-    }
     return (
       <View style={[styles.card, item.drunk && styles.cardDrunk]}>
         <CheckBox
@@ -300,15 +234,16 @@ export default function CaveScreen() {
         />
         <Pressable
           style={styles.cardMain}
-          onPress={() => startEdit(item)}
+          onPress={() => router.push({ pathname: '/cellar/[id]', params: { id: item.id } })}
           accessibilityRole="button"
-          accessibilityLabel={`Modifier « ${item.name} »`}
+          accessibilityLabel={`Voir la fiche de « ${item.name} »`}
         >
           <Text style={[styles.name, item.drunk && styles.nameDrunk]}>{item.name}</Text>
           {item.pairing ? <Text style={styles.pairing}>Avec : {item.pairing}</Text> : null}
           {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
           <Text style={styles.meta}>{usersById[item.createdBy]?.displayName ?? '—'}</Text>
         </Pressable>
+        <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
       </View>
     );
   }
@@ -353,7 +288,6 @@ export default function CaveScreen() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
-        extraData={{ editingId, draft, savingEdit, categories }}
         renderSectionHeader={({ section }) => renderSectionHeader(section)}
         renderItem={({ item }) => renderCard(item)}
       />
@@ -451,23 +385,6 @@ const styles = StyleSheet.create({
   },
   cardDrunk: {
     opacity: 0.55,
-  },
-  editCard: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: spacing.sm,
-  },
-  deleteLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
-  },
-  deleteText: {
-    fontFamily: fonts.bold,
-    fontSize: 14,
-    color: colors.danger,
   },
   nameDrunk: {
     textDecorationLine: 'line-through',

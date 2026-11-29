@@ -75,6 +75,7 @@ function RootNavigator() {
           dangerouslySingular
           options={{ presentation: 'modal', title: 'On fait quoi ce soir ?' }}
         />
+        <Stack.Screen name="cellar/[id]" options={{ presentation: 'modal', title: 'Bouteille' }} />
         <Stack.Screen
           name="city/select"
           dangerouslySingular
