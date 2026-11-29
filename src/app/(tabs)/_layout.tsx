@@ -1,22 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs } from 'expo-router';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { StampTabBar } from '@/components/StampTabBar';
-import { useAuth } from '@/features/auth/AuthProvider';
 import { CitySwitcher } from '@/features/cities/CitySwitcher';
 import { colors, fonts, spacing, stroke } from '@/theme';
 
 export default function TabsLayout() {
-  const { signOut } = useAuth();
-
-  function confirmSignOut() {
-    Alert.alert('Déconnexion', 'Tu veux te déconnecter ?', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Se déconnecter', style: 'destructive', onPress: () => void signOut() },
-    ]);
-  }
-
   return (
     <Tabs
       tabBar={(props) => <StampTabBar {...props} />}
@@ -38,13 +28,13 @@ export default function TabsLayout() {
         ),
         headerRight: () => (
           <Pressable
-            onPress={confirmSignOut}
+            onPress={() => router.push('/settings')}
             hitSlop={8}
-            style={styles.logout}
+            style={styles.settings}
             accessibilityRole="button"
-            accessibilityLabel="Se déconnecter"
+            accessibilityLabel="Réglages"
           >
-            <Ionicons name="log-out-outline" size={22} color={colors.ink} />
+            <Ionicons name="settings-outline" size={22} color={colors.ink} />
           </Pressable>
         ),
       }}
@@ -52,17 +42,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Liste',
+          title: 'Lieux',
           headerTitle: () => <CitySwitcher />,
-          tabBarIcon: ({ color, size }) => <Ionicons name="list" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="map"
-        options={{
-          title: 'Carte',
-          headerTitle: () => <CitySwitcher />,
-          tabBarIcon: ({ color, size }) => <Ionicons name="map-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="location-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -104,7 +86,7 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     transform: [{ rotate: '6deg' }],
   },
-  logout: {
+  settings: {
     marginRight: spacing.lg,
   },
 });

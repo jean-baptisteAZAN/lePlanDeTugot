@@ -11,6 +11,8 @@ import { deletePlace, placeExists, updatePlace } from '@/features/places/api';
 import { PlaceForm } from '@/features/places/PlaceForm';
 import { usePlace, usePlaces } from '@/features/places/PlacesProvider';
 import { PlusOne } from '@/features/places/PlusOne';
+import { hasOtherRating, myRating } from '@/features/places/ratings';
+import { RatingsSummary } from '@/features/places/RatingsSummary';
 import type { Place, PlaceInput } from '@/features/places/types';
 import { isSharedWish } from '@/features/places/wishes';
 import type { PlaceDetails } from '@/features/search/googlePlaces';
@@ -20,7 +22,7 @@ import { colors, fonts, spacing } from '@/theme';
 
 type LookupState = 'checking' | 'missing' | 'error';
 
-function toInput(place: Place, markDone: boolean): PlaceInput {
+function toInput(place: Place, markDone: boolean, myUid: string | null): PlaceInput {
   return {
     name: place.name,
     category: place.category,
@@ -29,7 +31,7 @@ function toInput(place: Place, markDone: boolean): PlaceInput {
     lng: place.lng,
     googlePlaceId: place.googlePlaceId,
     status: markDone ? 'done' : place.status,
-    rating: place.rating,
+    rating: myUid ? myRating(place, myUid) : null,
     comment: place.comment,
   };
 }
@@ -39,7 +41,7 @@ export default function PlaceDetailScreen() {
   const { id, done } = useLocalSearchParams<{ id: string; done?: string }>();
   const place = usePlace(id);
   const { loading } = usePlaces();
-  const { usersById } = useUsers();
+  const { users, usersById } = useUsers();
   const { citiesById, activeCity } = useCities();
   const [edited, setEdited] = useState<PlaceInput | null>(null);
   const [searching, setSearching] = useState(false);
@@ -78,7 +80,7 @@ export default function PlaceDetailScreen() {
   }
 
   const placeId = place.id;
-  const values = edited ?? toInput(place, done === '1');
+  const values = edited ?? toInput(place, done === '1', user?.uid ?? null);
 
   function handleLocationSelect(details: PlaceDetails) {
     setEdited({
@@ -146,6 +148,10 @@ export default function PlaceDetailScreen() {
         onChangeLocation={() => setSearching(true)}
         onSubmit={handleSubmit}
         submitLabel="Enregistrer"
+        hasOtherRating={user ? hasOtherRating(place, user.uid) : false}
+        ratingSummary={
+          user ? <RatingsSummary place={place} myUid={user.uid} myValue={values.rating} users={users} /> : null
+        }
         footer={
           <View style={styles.footer}>
             {wishLabel && user ? (

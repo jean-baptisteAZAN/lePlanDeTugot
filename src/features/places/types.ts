@@ -15,7 +15,10 @@ export type Place = {
   lng: number;
   googlePlaceId: string | null;
   status: PlaceStatus;
+  /** Legacy shared rating. New writes keep it null and use `ratings`. */
   rating: Rating | null;
+  /** One rating per member, keyed by uid (at most 2 keys). */
+  ratings: Record<string, Rating>;
   comment: string | null;
   likedBy: string[];
   cityId: string | null;
@@ -24,6 +27,7 @@ export type Place = {
   updatedAt: Timestamp;
 };
 
+/** Form/write input. `rating` is the CURRENT user's own rating (translated into `ratings.<uid>` by the api). */
 export type PlaceInput = Pick<
   Place,
   'name' | 'category' | 'address' | 'lat' | 'lng' | 'googlePlaceId' | 'status' | 'rating' | 'comment'

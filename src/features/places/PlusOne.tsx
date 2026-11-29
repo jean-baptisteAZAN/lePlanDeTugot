@@ -3,6 +3,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { setLiked } from '@/features/places/api';
 import type { Place } from '@/features/places/types';
 import { isLikedBy, isSharedWish } from '@/features/places/wishes';
+import { notifyPartnerPlusOne } from '@/features/push/notifyPartner';
+import { useUsers } from '@/features/users/UsersProvider';
 import { colors, fonts, stroke } from '@/theme';
 
 type Props = {
@@ -12,6 +14,8 @@ type Props = {
 };
 
 export function PlusOne({ place, myUid, size = 'sm' }: Props) {
+  const { users } = useUsers();
+
   if (place.status !== 'todo') {
     return null;
   }
@@ -33,7 +37,12 @@ export function PlusOne({ place, myUid, size = 'sm' }: Props) {
   const liked = isLikedBy(place, myUid);
 
   function toggle() {
-    setLiked(place.id, !liked).catch(() => Alert.alert('Oups', 'Impossible de mettre à jour, réessaie.'));
+    const adding = !liked;
+    setLiked(place.id, adding)
+      .then(() => {
+        if (adding) void notifyPartnerPlusOne(place, users, myUid);
+      })
+      .catch(() => Alert.alert('Oups', 'Impossible de mettre à jour, réessaie.'));
   }
 
   return (

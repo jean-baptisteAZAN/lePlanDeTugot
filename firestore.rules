@@ -14,7 +14,7 @@ service cloud.firestore {
     function isValidPlace(data) {
       return data.keys().hasOnly([
           'name', 'category', 'address', 'lat', 'lng', 'googlePlaceId',
-          'status', 'rating', 'comment', 'createdBy', 'createdAt', 'updatedAt', 'likedBy', 'cityId'
+          'status', 'rating', 'ratings', 'comment', 'createdBy', 'createdAt', 'updatedAt', 'likedBy', 'cityId'
         ])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.category in ['resto', 'bar', 'cafe', 'activite', 'culture', 'autre']
@@ -22,13 +22,29 @@ service cloud.firestore {
         && data.lat is number && data.lng is number
         && (data.googlePlaceId == null || data.googlePlaceId is string)
         && data.status in ['todo', 'done']
-        && ((data.status == 'todo' && data.rating == null)
-          || (data.status == 'done' && data.rating is int && data.rating >= 1 && data.rating <= 5))
+        && (!('ratings' in data) || isValidRatings(data.ratings))
+        && ((data.status == 'todo' && data.rating == null
+            && (!('ratings' in data) || data.ratings.size() == 0))
+          || (data.status == 'done'
+            && ((data.rating is int && data.rating >= 1 && data.rating <= 5)
+              || ('ratings' in data && data.ratings.size() >= 1))))
         && (data.comment == null || (data.comment is string && data.comment.size() <= 2000))
         && (!('likedBy' in data) || (data.likedBy is list && data.likedBy.size() <= 2))
         && (!('cityId' in data) || (data.cityId is string && data.cityId.size() > 0 && data.cityId.size() <= 100))
         && data.createdBy is string
         && data.updatedAt == request.time;
+    }
+
+    function isValidRating(value) {
+      return value is int && value >= 1 && value <= 5;
+    }
+
+    function isValidRatings(ratings) {
+      return ratings is map
+        && ratings.size() <= 2
+        && ratings.keys().hasOnly(['KCpir6VdbIRoNuwqVQnZ8M0P78X2', 'G1nr3j7i3yPMVuzlnbpP6ix6J8L2'])
+        && (!('KCpir6VdbIRoNuwqVQnZ8M0P78X2' in ratings) || isValidRating(ratings['KCpir6VdbIRoNuwqVQnZ8M0P78X2']))
+        && (!('G1nr3j7i3yPMVuzlnbpP6ix6J8L2' in ratings) || isValidRating(ratings['G1nr3j7i3yPMVuzlnbpP6ix6J8L2']));
     }
 
     function isCoordinates(point) {
@@ -73,57 +89,77 @@ service cloud.firestore {
     match /notes/{noteId} {
       allow read, delete: if isMember();
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['title', 'createdBy', 'createdAt'])
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 200
+        && request.resource.data.keys().hasOnly(['title', 'done', 'createdBy', 'createdAt'])
+        && isValidNote(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
+      allow update: if isMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'done'])
+        && isValidNote(request.resource.data);
+    }
+
+    function isValidNote(data) {
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (!('done' in data) || data.done is bool);
     }
 
     match /videos/{videoId} {
       allow read, delete: if isMember();
       allow create: if isMember()
         && request.resource.data.keys().hasOnly([
-            'videoId', 'url', 'title', 'channel', 'thumbnailUrl', 'comment', 'createdBy', 'createdAt'
+            'videoId', 'url', 'title', 'channel', 'thumbnailUrl', 'comment', 'seen', 'createdBy', 'createdAt'
           ])
+        && isValidVideoEditable(request.resource.data)
         && request.resource.data.videoId is string
         && request.resource.data.videoId.size() > 0
         && request.resource.data.videoId.size() <= 50
         && request.resource.data.url is string
         && request.resource.data.url.size() <= 500
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 200
         && (request.resource.data.channel == null || request.resource.data.channel is string)
         && (request.resource.data.thumbnailUrl == null || request.resource.data.thumbnailUrl is string)
-        && (request.resource.data.comment == null
-          || (request.resource.data.comment is string && request.resource.data.comment.size() <= 2000))
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
+      allow update: if isMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'comment', 'seen'])
+        && isValidVideoEditable(request.resource.data);
+    }
+
+    function isValidVideoEditable(data) {
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && (data.comment == null || (data.comment is string && data.comment.size() <= 2000))
+        && (!('seen' in data) || data.seen is bool);
     }
 
     match /cellar/{itemId} {
       allow read, delete: if isMember();
       allow update: if isMember()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdBy'])
-        && isMemberUid(request.resource.data.createdBy);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'note', 'drunk', 'createdBy'])
+        && isMemberUid(request.resource.data.createdBy)
+        && isValidCellarEditable(request.resource.data);
       allow create: if isMember()
         && request.resource.data.keys().hasOnly([
-            'name', 'kind', 'category', 'pairing', 'note', 'createdBy', 'createdAt'
+            'name', 'kind', 'category', 'pairing', 'note', 'drunk', 'createdBy', 'createdAt'
           ])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 200
-        && request.resource.data.kind in ['vin', 'cocktail', 'boisson']
+        && isValidCellarEditable(request.resource.data)
         && (request.resource.data.category == null
           || (request.resource.data.category is string && request.resource.data.category.size() <= 500))
         && (request.resource.data.pairing == null
           || (request.resource.data.pairing is string && request.resource.data.pairing.size() <= 500))
-        && (request.resource.data.note == null
-          || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
+    }
+
+    function isValidCellarEditable(data) {
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 200
+        && data.kind in ['vin', 'cocktail', 'boisson']
+        && (data.note == null || (data.note is string && data.note.size() <= 500))
+        && (!('drunk' in data) || data.drunk is bool);
     }
 
     match /users/{uid} {

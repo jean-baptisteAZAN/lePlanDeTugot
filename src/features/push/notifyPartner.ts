@@ -51,6 +51,18 @@ export function notifyPartner(
   });
 }
 
+export function notifyPartnerPlusOne(
+  place: Pick<Place, 'id' | 'name'>,
+  users: readonly AppUser[],
+  myUid: string,
+): Promise<void> {
+  return sendToPartner(users, myUid, (senderName) => ({
+    title: '+1 !',
+    body: `${senderName} dit +1 pour ${place.name}`,
+    data: { placeId: place.id },
+  }));
+}
+
 export function notifyPartnerCellar(itemName: string, users: readonly AppUser[], myUid: string): Promise<void> {
   return sendToPartner(users, myUid, (senderName) => ({
     title: 'Nouvelle bouteille',

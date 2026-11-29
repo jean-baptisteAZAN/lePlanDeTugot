@@ -80,6 +80,11 @@ function RootNavigator() {
           dangerouslySingular
           options={{ presentation: 'modal', title: 'Villes' }}
         />
+        <Stack.Screen
+          name="settings"
+          dangerouslySingular
+          options={{ presentation: 'modal', title: 'Réglages' }}
+        />
       </Stack.Protected>
     </Stack>
   );

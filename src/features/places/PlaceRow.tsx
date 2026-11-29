@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RatingStars } from '@/components/RatingStars';
 import { Stamp } from '@/components/Stamp';
 import { PlusOne } from '@/features/places/PlusOne';
+import { roundedScore } from '@/features/places/ratings';
 import type { Place } from '@/features/places/types';
 import { colors, fonts, hardShadow, radius, spacing, stroke } from '@/theme';
 
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function PlaceRow({ place, myUid, addedBy, onPress, onPressStatus }: Props) {
+  const score = roundedScore(place);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.ticket, pressed && styles.pressed]}>
       <View style={styles.main}>
@@ -26,8 +28,8 @@ export function PlaceRow({ place, myUid, addedBy, onPress, onPressStatus }: Prop
         <Text style={styles.meta} numberOfLines={1}>
           {addedBy ? `Ajouté par ${addedBy}` : place.address}
         </Text>
-        {place.status === 'done' && place.rating !== null ? (
-          <RatingStars value={place.rating} size={12} />
+        {place.status === 'done' && score !== null ? (
+          <RatingStars value={score} size={12} />
         ) : (
           <PlusOne place={place} myUid={myUid} />
         )}
@@ -38,7 +40,7 @@ export function PlaceRow({ place, myUid, addedBy, onPress, onPressStatus }: Prop
         ))}
       </View>
       <View style={styles.stub}>
-        <Stamp status={place.status} rating={place.rating} onPress={onPressStatus} />
+        <Stamp status={place.status} rating={score} onPress={onPressStatus} />
       </View>
     </Pressable>
   );

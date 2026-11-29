@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { CenteredMessage } from '@/components/CenteredMessage';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { placeCityId } from '@/features/cities/cities';
 import { useCities } from '@/features/cities/CitiesProvider';
@@ -9,11 +8,12 @@ import { usePlaces } from '@/features/places/PlacesProvider';
 import type { Place } from '@/features/places/types';
 import { RecoCard } from '@/features/recos/RecoCard';
 import { fetchRecoGroups, pickRecoSources, type RecoGroup } from '@/features/recos/recos';
+import { DiscoveryPanel } from '@/features/search/DiscoveryPanel';
 import { colors, fonts, spacing } from '@/theme';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
-export function RecosPanel() {
+export function NewPlacesPanel() {
   const { user } = useAuth();
   const { places, loading: placesLoading } = usePlaces();
   const { activeCity } = useCities();
@@ -78,46 +78,54 @@ export function RecosPanel() {
   }
 
   const myUid = user.uid;
+  const canRefresh = !placesLoading && sources.length > 0;
 
-  if (placesLoading) {
-    return <CenteredMessage loading text="Chargement…" />;
-  }
-
-  if (sources.length === 0) {
-    return <CenteredMessage text="Mets 5 étoiles à un lieu pour avoir des recos dans le même genre" />;
-  }
-
-  if (loadState === 'loading') {
-    return <CenteredMessage loading text="On cherche des lieux dans le même genre…" />;
+  function renderRecos() {
+    if (placesLoading || (sources.length > 0 && loadState === 'loading')) {
+      return (
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.ink} />
+          <Text style={styles.message}>On cherche des lieux dans le même genre…</Text>
+        </View>
+      );
+    }
+    if (sources.length === 0) {
+      return <Text style={styles.message}>Mets 5 étoiles à un lieu pour avoir des recos dans le même genre.</Text>;
+    }
+    if (loadState === 'error') {
+      return <Text style={styles.message}>Recos indisponibles. Tire vers le bas pour réessayer.</Text>;
+    }
+    if (groups.length === 0) {
+      return <Text style={styles.message}>Pas de nouvelle reco pour l’instant. Tire vers le bas pour réessayer.</Text>;
+    }
+    return groups.map((group) => (
+      <View key={group.source.id} style={styles.group}>
+        <Text style={styles.because}>Parce que vous avez adoré</Text>
+        <Text style={styles.sourceName}>{group.source.name}</Text>
+        {group.recos.map((reco) => (
+          <RecoCard key={reco.place.googlePlaceId} reco={reco} myUid={myUid} cityId={placeCityId(group.source)} />
+        ))}
+      </View>
+    ));
   }
 
   return (
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.ink} />}
+      refreshControl={
+        canRefresh ? (
+          <RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.ink} />
+        ) : undefined
+      }
     >
-      <Text style={styles.city}>Dans {activeCity.name}</Text>
-      {loadState === 'error' ? (
-        <Text style={styles.message}>Recos indisponibles. Tire vers le bas pour réessayer.</Text>
-      ) : null}
-      {loadState === 'ready' && groups.length === 0 ? (
-        <Text style={styles.message}>Pas de nouvelle reco pour l’instant. Tire vers le bas pour réessayer.</Text>
-      ) : null}
-      {groups.map((group) => (
-        <View key={group.source.id} style={styles.group}>
-          <Text style={styles.because}>Parce que vous avez adoré</Text>
-          <Text style={styles.sourceName}>{group.source.name}</Text>
-          {group.recos.map((reco) => (
-            <RecoCard
-              key={reco.place.googlePlaceId}
-              reco={reco}
-              myUid={myUid}
-              cityId={placeCityId(group.source)}
-            />
-          ))}
-        </View>
-      ))}
+      <DiscoveryPanel />
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Dans le style de vos coups de cœur</Text>
+        <Text style={styles.city}>Dans {activeCity.name}</Text>
+        {renderRecos()}
+      </View>
     </ScrollView>
   );
 }
@@ -125,20 +133,32 @@ export function RecosPanel() {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: colors.paper,
   },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl * 2,
   },
+  section: {
+    marginTop: spacing.xl * 2,
+  },
+  sectionTitle: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    color: colors.ink,
+  },
   city: {
+    marginTop: spacing.xs,
     marginBottom: spacing.lg,
     fontFamily: fonts.bold,
     fontSize: 13,
     color: colors.inkMuted,
   },
+  loading: {
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   message: {
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     fontFamily: fonts.medium,
     fontSize: 15,
     color: colors.inkMuted,

@@ -23,14 +23,27 @@ type Props = {
   onSubmit: (input: PlaceInput) => Promise<void>;
   submitLabel: string;
   footer?: ReactNode;
+  /** Partner (or legacy shared) rating exists, so the current user's rating is optional. */
+  hasOtherRating?: boolean;
+  /** Rendered under the rating stars when status is done (e.g. both ratings side by side). */
+  ratingSummary?: ReactNode;
 };
 
-export function PlaceForm({ values, onChange, onChangeLocation, onSubmit, submitLabel, footer }: Props) {
+export function PlaceForm({
+  values,
+  onChange,
+  onChangeLocation,
+  onSubmit,
+  submitLabel,
+  footer,
+  hasOtherRating = false,
+  ratingSummary,
+}: Props) {
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit() {
     const input = normalizePlaceInput(values);
-    const problem = validatePlaceInput(input);
+    const problem = validatePlaceInput(input, hasOtherRating);
     if (problem) {
       Alert.alert('Presque !', problem);
       return;
@@ -91,8 +104,9 @@ export function PlaceForm({ values, onChange, onChangeLocation, onSubmit, submit
 
       {values.status === 'done' ? (
         <>
-          <Text style={styles.label}>Note du lieu</Text>
+          <Text style={styles.label}>Ta note</Text>
           <RatingStars value={values.rating} onChange={(rating) => onChange({ rating })} size={32} />
+          {ratingSummary}
         </>
       ) : null}
 

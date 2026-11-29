@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { CenteredMessage } from '@/components/CenteredMessage';
 import { Fab } from '@/components/Fab';
@@ -12,10 +12,11 @@ import { placeCityId } from '@/features/cities/cities';
 import { useCities } from '@/features/cities/CitiesProvider';
 import { groupPlacesByCategory, type PlaceSection, type StatusFilter } from '@/features/places/grouping';
 import { PlaceRow } from '@/features/places/PlaceRow';
+import { PlacesMap } from '@/features/places/PlacesMap';
 import { usePlaces } from '@/features/places/PlacesProvider';
 import type { Place } from '@/features/places/types';
 import { useUsers } from '@/features/users/UsersProvider';
-import { colors, fonts, spacing } from '@/theme';
+import { colors, fonts, radius, spacing, stroke } from '@/theme';
 
 const FILTER_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'Tous' },
@@ -23,17 +24,48 @@ const FILTER_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
   { value: 'done', label: 'Fait' },
 ];
 
+type ViewMode = 'list' | 'map';
+
+const VIEW_OPTIONS: readonly { value: ViewMode; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
+  { value: 'list', icon: 'list', label: 'Vue liste' },
+  { value: 'map', icon: 'map-outline', label: 'Vue carte' },
+];
+
+function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (value: ViewMode) => void }) {
+  return (
+    <View style={styles.toggle}>
+      {VIEW_OPTIONS.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected }}
+            style={[styles.toggleItem, selected && styles.toggleItemSelected]}
+          >
+            <Ionicons name={option.icon} size={18} color={selected ? colors.ink : colors.inkMuted} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function openPlace(id: string, markDone: boolean) {
   router.push({ pathname: '/place/[id]', params: markDone ? { id, done: '1' } : { id } });
 }
 
-export default function PlacesListScreen() {
+export default function PlacesScreen() {
   const { user } = useAuth();
   const { places, loading, error } = usePlaces();
   const { usersById } = useUsers();
   const { activeCity } = useCities();
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [sharedOnly, setSharedOnly] = useState(false);
+  const [view, setView] = useState<ViewMode>('list');
   const sections = useMemo(
     () =>
       groupPlacesByCategory(
@@ -43,6 +75,7 @@ export default function PlacesListScreen() {
       ),
     [places, activeCity.id, filter, sharedOnly],
   );
+  const visiblePlaces = useMemo(() => sections.flatMap((section) => section.data), [sections]);
 
   if (!user) {
     return null;
@@ -56,6 +89,9 @@ export default function PlacesListScreen() {
     }
     if (error) {
       return <CenteredMessage text="Impossible de charger les lieux" />;
+    }
+    if (view === 'map') {
+      return <PlacesMap places={visiblePlaces} />;
     }
     if (sections.length === 0) {
       if (sharedOnly) {
@@ -105,6 +141,7 @@ export default function PlacesListScreen() {
             selected={sharedOnly}
             onPress={() => setSharedOnly((value) => !value)}
           />
+          <ViewToggle value={view} onChange={setView} />
         </View>
       </View>
       {renderContent()}
@@ -126,6 +163,28 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toggle: {
+    flexDirection: 'row',
+    gap: 3,
+    padding: 3,
+    backgroundColor: colors.surface,
+    borderWidth: stroke,
+    borderColor: colors.ink,
+    borderRadius: radius.md,
+    transform: [{ rotate: '1.5deg' }],
+  },
+  toggleItem: {
+    width: 36,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md - 3,
+  },
+  toggleItemSelected: {
+    backgroundColor: colors.mint,
   },
   listContent: {
     paddingHorizontal: spacing.lg,

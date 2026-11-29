@@ -26,6 +26,8 @@ export async function createPlace(input: PlaceInput, cityId: string): Promise<st
   }
   const ref = await addDoc(placesCollection, {
     ...input,
+    rating: null,
+    ratings: input.status === 'done' && input.rating !== null ? { [uid]: input.rating } : {},
     cityId,
     createdBy: uid,
     likedBy: [],
@@ -35,8 +37,24 @@ export async function createPlace(input: PlaceInput, cityId: string): Promise<st
   return ref.id;
 }
 
+/**
+ * `input.rating` is the current user's own rating. Only `ratings.<uid>` is written so the
+ * partner's rating stays intact. Rating under the new system drops the legacy shared rating.
+ * A null rating on a done place leaves existing ratings untouched (partner/legacy already rated).
+ */
 export async function updatePlace(id: string, input: PlaceInput): Promise<void> {
-  await updateDoc(doc(db, 'places', id), { ...input, updatedAt: serverTimestamp() });
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    throw new Error('Not authenticated');
+  }
+  const { rating, ...fields } = input;
+  const ratingFields: Record<string, unknown> =
+    input.status === 'todo'
+      ? { rating: null, ratings: {} }
+      : rating !== null
+        ? { rating: null, [`ratings.${uid}`]: rating }
+        : {};
+  await updateDoc(doc(db, 'places', id), { ...fields, ...ratingFields, updatedAt: serverTimestamp() });
 }
 
 export async function deletePlace(id: string): Promise<void> {
@@ -62,6 +80,8 @@ export function subscribePlaces(
             ...data,
             id: document.id,
             likedBy: Array.isArray(data.likedBy) ? data.likedBy : [],
+            rating: data.rating ?? null,
+            ratings: data.ratings && typeof data.ratings === 'object' ? data.ratings : {},
             cityId: typeof data.cityId === 'string' ? data.cityId : null,
           };
         }),

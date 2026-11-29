@@ -3,16 +3,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { IdeasPanel } from '@/features/places/IdeasPanel';
-import { RecosPanel } from '@/features/recos/RecosPanel';
-import { DiscoveryPanel } from '@/features/search/DiscoveryPanel';
+import { NewPlacesPanel } from '@/features/search/NewPlacesPanel';
 import { colors, spacing } from '@/theme';
 
-type Mode = 'ideas' | 'discovery' | 'recos';
+type Mode = 'ideas' | 'new';
 
 const MODE_OPTIONS: readonly { value: Mode; label: string }[] = [
   { value: 'ideas', label: 'Nos idées' },
-  { value: 'discovery', label: 'Découverte' },
-  { value: 'recos', label: 'Recos' },
+  { value: 'new', label: 'Nouveau' },
 ];
 
 export default function RandomPlaceScreen() {
@@ -23,11 +21,11 @@ export default function RandomPlaceScreen() {
       <View style={styles.mode}>
         <SegmentedControl options={MODE_OPTIONS} value={mode} onChange={setMode} />
       </View>
-      {mode === 'recos' ? (
-        <RecosPanel />
+      {mode === 'new' ? (
+        <NewPlacesPanel />
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          {mode === 'ideas' ? <IdeasPanel /> : <DiscoveryPanel />}
+          <IdeasPanel />
         </ScrollView>
       )}
     </View>

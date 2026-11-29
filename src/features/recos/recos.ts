@@ -1,4 +1,5 @@
 import { placeCityId } from '@/features/cities/cities';
+import { placeScore } from '@/features/places/ratings';
 import type { Place } from '@/features/places/types';
 import {
   categoryTypes,
@@ -12,6 +13,7 @@ const MAX_SOURCES = 5;
 const RECOS_PER_SOURCE = 3;
 const RECO_RADIUS_METERS = 1500;
 const MIN_RATING = 4.3;
+const MIN_SOURCE_SCORE = 4.5;
 const MIN_RATING_COUNT = 100;
 const SAME_PLACE_METERS = 25;
 const EARTH_RADIUS_METERS = 6371000;
@@ -32,7 +34,7 @@ export function pickRecoSources(places: readonly Place[], cityId: string): Place
       (place) =>
         placeCityId(place) === cityId &&
         place.status === 'done' &&
-        place.rating === 5 &&
+        (placeScore(place) ?? 0) >= MIN_SOURCE_SCORE &&
         isDiscoveryCategory(place.category),
     )
     .sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis())

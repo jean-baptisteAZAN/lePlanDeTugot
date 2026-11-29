@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
-import { Fab } from '@/components/Fab';
-import { cityRegion, placeCityId } from '@/features/cities/cities';
+import { cityRegion } from '@/features/cities/cities';
 import { useCities } from '@/features/cities/CitiesProvider';
-import { usePlaces } from '@/features/places/PlacesProvider';
+import { roundedScore } from '@/features/places/ratings';
 import type { Place } from '@/features/places/types';
 import { colors, fonts, spacing, stroke } from '@/theme';
 
@@ -16,19 +15,19 @@ function describe(place: Place): string {
   if (place.status === 'todo') {
     return 'À faire';
   }
-  const rating = place.rating ?? 0;
+  const rating = roundedScore(place) ?? 0;
   return `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}`;
 }
 
-export default function MapScreen() {
-  const { places } = usePlaces();
+type Props = {
+  /** Places already filtered (city, status, shared wishes). */
+  places: readonly Place[];
+};
+
+export function PlacesMap({ places }: Props) {
   const { activeCity } = useCities();
   const mapRef = useRef<MapView>(null);
   const initialRegion = useRef(cityRegion(activeCity)).current;
-  const cityPlaces = useMemo(
-    () => places.filter((place) => placeCityId(place) === activeCity.id),
-    [places, activeCity.id],
-  );
 
   useEffect(() => {
     mapRef.current?.animateToRegion(cityRegion(activeCity), REGION_ANIMATION_MS);
@@ -37,7 +36,7 @@ export default function MapScreen() {
   return (
     <View style={styles.container}>
       <MapView ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={initialRegion}>
-        {cityPlaces.map((place) => (
+        {places.map((place) => (
           <Marker
             // Status in the key forces a remount: iOS does not repaint pinColor changes.
             key={`${place.id}-${place.status}`}
@@ -49,7 +48,7 @@ export default function MapScreen() {
           />
         ))}
       </MapView>
-      <View style={styles.legend}>
+      <View style={styles.legend} pointerEvents="none">
         <View style={[styles.legendSticker, styles.tiltLeft]}>
           <View style={[styles.dot, { backgroundColor: colors.todo }]} />
           <Text style={styles.legendText}>À faire</Text>
@@ -59,7 +58,6 @@ export default function MapScreen() {
           <Text style={styles.legendText}>Fait</Text>
         </View>
       </View>
-      <Fab />
     </View>
   );
 }

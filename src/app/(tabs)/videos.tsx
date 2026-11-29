@@ -1,36 +1,69 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, FlatList, Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { CenteredMessage } from '@/components/CenteredMessage';
+import { CheckBox } from '@/components/CheckBox';
+import { CollapsibleHeader } from '@/components/CollapsibleHeader';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { notifyPartnerVideo } from '@/features/push/notifyPartner';
 import { useUsers } from '@/features/users/UsersProvider';
-import { createVideo, deleteVideo, type Video, VIDEO_COMMENT_MAX, VIDEO_TITLE_MAX } from '@/features/videos/api';
+import {
+  createVideo,
+  deleteVideo,
+  setVideoSeen,
+  updateVideo,
+  type Video,
+  VIDEO_COMMENT_MAX,
+  VIDEO_TITLE_MAX,
+} from '@/features/videos/api';
 import { useVideos } from '@/features/videos/useVideos';
 import { fetchVideoInfo, parseVideoId, watchUrl } from '@/features/videos/youtube';
 import { colors, fonts, hardShadow, radius, spacing, stroke } from '@/theme';
+
+type Row = { kind: 'video'; video: Video } | { kind: 'header'; count: number };
 
 export default function VideosScreen() {
   const { user } = useAuth();
   const { videos, loading, error } = useVideos();
   const { users, usersById } = useUsers();
+  const [adding, setAdding] = useState(false);
   const [link, setLink] = useState('');
   const [comment, setComment] = useState('');
   const [manualTitle, setManualTitle] = useState('');
   const [needsTitle, setNeedsTitle] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showSeen, setShowSeen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftComment, setDraftComment] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const trimmedLink = link.trim();
   const trimmedComment = comment.trim();
   const trimmedTitle = manualTitle.trim();
+  const trimmedDraftTitle = draftTitle.trim();
+
+  const rows = useMemo<Row[]>(() => {
+    const unseen = videos.filter((video) => !video.seen);
+    const seen = videos.filter((video) => video.seen);
+    const result: Row[] = unseen.map((video) => ({ kind: 'video', video }));
+    if (seen.length > 0) {
+      result.push({ kind: 'header', count: seen.length });
+      if (showSeen) {
+        seen.forEach((video) => result.push({ kind: 'video', video }));
+      }
+    }
+    return result;
+  }, [videos, showSeen]);
 
   function reset() {
     setLink('');
     setComment('');
     setManualTitle('');
     setNeedsTitle(false);
+    setAdding(false);
   }
 
   async function handleAdd() {
@@ -78,6 +111,44 @@ export default function VideosScreen() {
     Linking.openURL(video.url).catch(() => Alert.alert('Oups', 'Impossible d’ouvrir YouTube.'));
   }
 
+  function startEdit(video: Video) {
+    setEditingId(video.id);
+    setDraftTitle(video.title);
+    setDraftComment(video.comment ?? '');
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraftTitle('');
+    setDraftComment('');
+  }
+
+  async function saveEdit(video: Video) {
+    if (savingEdit || trimmedDraftTitle.length === 0) return;
+    const nextComment = draftComment.trim().length > 0 ? draftComment.trim() : null;
+    if (trimmedDraftTitle === video.title && nextComment === video.comment) {
+      cancelEdit();
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await updateVideo(video.id, { title: trimmedDraftTitle, comment: nextComment });
+      cancelEdit();
+    } catch (cause) {
+      console.warn('Video update failed', cause);
+      Alert.alert('Oups', 'Impossible d’enregistrer, réessaie.');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  function toggleSeen(video: Video) {
+    setVideoSeen(video.id, !video.seen).catch((cause: unknown) => {
+      console.warn('Video seen toggle failed', cause);
+      Alert.alert('Oups', 'Impossible de mettre à jour, réessaie.');
+    });
+  }
+
   function confirmDelete(video: Video) {
     Alert.alert('Supprimer cette vidéo ?', video.title, [
       { text: 'Annuler', style: 'cancel' },
@@ -85,10 +156,12 @@ export default function VideosScreen() {
         text: 'Supprimer',
         style: 'destructive',
         onPress: () => {
-          deleteVideo(video.id).catch((cause: unknown) => {
-            console.warn('Video delete failed', cause);
-            Alert.alert('Oups', 'Suppression impossible, réessaie.');
-          });
+          deleteVideo(video.id)
+            .then(cancelEdit)
+            .catch((cause: unknown) => {
+              console.warn('Video delete failed', cause);
+              Alert.alert('Oups', 'Suppression impossible, réessaie.');
+            });
         },
       },
     ]);
@@ -101,56 +174,123 @@ export default function VideosScreen() {
     return parts.join(' · ');
   }
 
-  function renderList() {
-    if (loading) {
-      return <CenteredMessage loading text="Chargement…" />;
-    }
-    if (error) {
-      return <CenteredMessage text="Impossible de charger les vidéos" />;
-    }
-    if (videos.length === 0) {
-      return <CenteredMessage text="Aucune vidéo pour l’instant. Colle le premier lien !" />;
-    }
+  function renderThumb(video: Video) {
     return (
-      <FlatList
-        data={videos}
-        keyExtractor={(video) => video.id}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Pressable onPress={() => openVideo(item)} accessibilityRole="button" accessibilityLabel={item.title}>
-              {item.thumbnailUrl ? (
-                <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} resizeMode="cover" />
-              ) : (
-                <View style={[styles.thumb, styles.thumbFallback]}>
-                  <Ionicons name="logo-youtube" size={32} color={colors.danger} />
-                </View>
-              )}
-            </Pressable>
-            <View style={styles.body}>
-              <Pressable style={styles.texts} onPress={() => openVideo(item)} accessibilityRole="button">
-                <Text style={styles.title}>{item.title}</Text>
-                <Text style={styles.meta}>{metaFor(item)}</Text>
-                {item.comment ? <Text style={styles.comment}>{item.comment}</Text> : null}
-              </Pressable>
-              <Pressable
-                onPress={() => confirmDelete(item)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`Supprimer « ${item.title} »`}
-              >
-                <Ionicons name="trash-outline" size={20} color={colors.danger} />
-              </Pressable>
-            </View>
+      <Pressable onPress={() => openVideo(video)} accessibilityRole="button" accessibilityLabel={video.title}>
+        {video.thumbnailUrl ? (
+          <Image
+            source={{ uri: video.thumbnailUrl }}
+            style={video.seen ? styles.thumbSmall : styles.thumb}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[video.seen ? styles.thumbSmall : styles.thumb, styles.thumbFallback]}>
+            <Ionicons name="logo-youtube" size={video.seen ? 22 : 32} color={colors.danger} />
           </View>
         )}
-      />
+      </Pressable>
     );
   }
 
-  return (
-    <View style={styles.container}>
+  function renderEditor(video: Video) {
+    return (
+      <View style={[styles.card, styles.editor]}>
+        <TextInput
+          style={styles.input}
+          value={draftTitle}
+          onChangeText={setDraftTitle}
+          placeholder="Titre de la vidéo"
+          placeholderTextColor={colors.inkFaint}
+          maxLength={VIDEO_TITLE_MAX}
+          autoFocus
+        />
+        <TextInput
+          style={[styles.input, styles.multiline]}
+          value={draftComment}
+          onChangeText={setDraftComment}
+          placeholder="Commentaire (optionnel)"
+          placeholderTextColor={colors.inkFaint}
+          maxLength={VIDEO_COMMENT_MAX}
+          multiline
+        />
+        <View style={styles.actions}>
+          <Button label="Annuler" variant="secondary" onPress={cancelEdit} style={styles.action} />
+          <Button
+            label="Enregistrer"
+            onPress={() => saveEdit(video)}
+            loading={savingEdit}
+            disabled={trimmedDraftTitle.length === 0}
+            style={styles.action}
+          />
+        </View>
+        <Button label="Supprimer" variant="danger" icon="trash-outline" onPress={() => confirmDelete(video)} />
+      </View>
+    );
+  }
+
+  function renderVideo(video: Video) {
+    if (video.id === editingId) {
+      return renderEditor(video);
+    }
+    if (video.seen) {
+      return (
+        <View style={[styles.card, styles.cardSeen]}>
+          <CheckBox checked onPress={() => toggleSeen(video)} accessibilityLabel={`Vu : « ${video.title} »`} />
+          {renderThumb(video)}
+          <Pressable style={styles.texts} onPress={() => openVideo(video)} accessibilityRole="button">
+            <Text style={[styles.title, styles.titleSeen]} numberOfLines={2}>
+              {video.title}
+            </Text>
+            <Text style={styles.meta} numberOfLines={1}>
+              {metaFor(video)}
+            </Text>
+          </Pressable>
+          {renderEditButton(video)}
+        </View>
+      );
+    }
+    return (
+      <View style={styles.card}>
+        {renderThumb(video)}
+        <View style={styles.body}>
+          <CheckBox
+            checked={false}
+            onPress={() => toggleSeen(video)}
+            accessibilityLabel={`Vu : « ${video.title} »`}
+          />
+          <Pressable style={styles.texts} onPress={() => openVideo(video)} accessibilityRole="button">
+            <Text style={styles.title}>{video.title}</Text>
+            <Text style={styles.meta}>{metaFor(video)}</Text>
+            {video.comment ? <Text style={styles.comment}>{video.comment}</Text> : null}
+          </Pressable>
+          {renderEditButton(video)}
+        </View>
+      </View>
+    );
+  }
+
+  function renderEditButton(video: Video) {
+    return (
+      <Pressable
+        onPress={() => startEdit(video)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={`Modifier « ${video.title} »`}
+      >
+        <Ionicons name="pencil" size={20} color={colors.inkMuted} />
+      </Pressable>
+    );
+  }
+
+  function renderForm() {
+    if (!adding) {
+      return (
+        <View style={styles.composer}>
+          <Button label="Ajouter une vidéo" icon="add" onPress={() => setAdding(true)} />
+        </View>
+      );
+    }
+    return (
       <View style={styles.composer}>
         <TextInput
           style={styles.input}
@@ -161,6 +301,7 @@ export default function VideosScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
+          autoFocus
         />
         {needsTitle ? (
           <TextInput
@@ -181,14 +322,55 @@ export default function VideosScreen() {
           maxLength={VIDEO_COMMENT_MAX}
           multiline
         />
-        <Button
-          label="Ajouter"
-          icon="add"
-          onPress={handleAdd}
-          loading={saving}
-          disabled={trimmedLink.length === 0}
-        />
+        <View style={styles.actions}>
+          <Button label="Annuler" variant="secondary" onPress={reset} style={styles.action} />
+          <Button
+            label="Ajouter"
+            onPress={handleAdd}
+            loading={saving}
+            disabled={trimmedLink.length === 0}
+            style={styles.action}
+          />
+        </View>
       </View>
+    );
+  }
+
+  function renderList() {
+    if (loading) {
+      return <CenteredMessage loading text="Chargement…" />;
+    }
+    if (error) {
+      return <CenteredMessage text="Impossible de charger les vidéos" />;
+    }
+    if (videos.length === 0) {
+      return <CenteredMessage text="Aucune vidéo pour l’instant. Colle le premier lien !" />;
+    }
+    return (
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => (row.kind === 'header' ? 'seen-header' : row.video.id)}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+        renderItem={({ item }) =>
+          item.kind === 'header' ? (
+            <CollapsibleHeader
+              title="Déjà vues"
+              count={item.count}
+              expanded={showSeen}
+              onPress={() => setShowSeen((value) => !value)}
+            />
+          ) : (
+            renderVideo(item.video)
+          )
+        }
+      />
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {renderForm()}
       {renderList()}
     </View>
   );
@@ -221,6 +403,13 @@ const styles = StyleSheet.create({
     minHeight: 64,
     textAlignVertical: 'top',
   },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
+  },
   listContent: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -243,10 +432,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: stroke,
     borderBottomColor: colors.ink,
   },
+  thumbSmall: {
+    width: 96,
+    aspectRatio: 16 / 9,
+    borderRadius: radius.sm,
+    borderWidth: stroke,
+    borderColor: colors.ink,
+  },
   thumbFallback: {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.paper,
+  },
+  cardSeen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    opacity: 0.55,
+    boxShadow: [],
+  },
+  editor: {
+    gap: spacing.sm,
+    padding: spacing.md,
   },
   body: {
     flexDirection: 'row',
@@ -263,6 +472,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 16,
     color: colors.ink,
+  },
+  titleSeen: {
+    fontSize: 14,
+    textDecorationLine: 'line-through',
   },
   meta: {
     fontFamily: fonts.medium,
