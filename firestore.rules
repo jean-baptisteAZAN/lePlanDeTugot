@@ -150,7 +150,7 @@ service cloud.firestore {
     match /cellar/{itemId} {
       allow read, delete: if isMember();
       allow update: if isMember()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'note', 'drunk', 'createdBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'category', 'note', 'drunk', 'createdBy'])
         && isMemberUid(request.resource.data.createdBy)
         && isValidCellarEditable(request.resource.data);
       allow create: if isMember()
@@ -172,6 +172,8 @@ service cloud.firestore {
         && data.name.size() <= 200
         && data.kind in ['vin', 'cocktail', 'boisson']
         && (data.note == null || (data.note is string && data.note.size() <= 500))
+        && (!('category' in data) || data.category == null
+          || (data.category is string && data.category.size() <= 500))
         && (!('drunk' in data) || data.drunk is bool);
     }
 

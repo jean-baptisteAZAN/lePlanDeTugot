@@ -29,10 +29,10 @@ export type CellarItem = {
   createdAt: Timestamp;
 };
 
-export type CellarItemInput = Pick<CellarItem, 'name' | 'kind' | 'note'>;
+export type CellarItemInput = Pick<CellarItem, 'name' | 'kind' | 'category' | 'note'>;
 
 /** Only these keys may be updated (Firestore rules enforce the same allowlist). */
-export type CellarItemUpdate = Partial<Pick<CellarItem, 'name' | 'kind' | 'note' | 'drunk'>>;
+export type CellarItemUpdate = Partial<Pick<CellarItem, 'name' | 'kind' | 'category' | 'note' | 'drunk'>>;
 
 export const CELLAR_NAME_MAX = 200;
 export const CELLAR_TEXT_MAX = 500;
@@ -84,7 +84,7 @@ export async function createCellarItem(input: CellarItemInput): Promise<void> {
   await addDoc(cellarCollection, {
     name: clampName(input.name),
     kind: input.kind,
-    category: null,
+    category: clampNote(input.category),
     pairing: null,
     note: clampNote(input.note),
     drunk: false,
@@ -101,6 +101,7 @@ export async function updateCellarItem(id: string, partial: CellarItemUpdate): P
     patch.name = name;
   }
   if (partial.kind !== undefined) patch.kind = partial.kind;
+  if (partial.category !== undefined) patch.category = clampNote(partial.category);
   if (partial.note !== undefined) patch.note = clampNote(partial.note);
   if (partial.drunk !== undefined) patch.drunk = partial.drunk;
   if (Object.keys(patch).length === 0) return;

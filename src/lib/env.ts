@@ -18,4 +18,6 @@ export const env = {
     appId: required('EXPO_PUBLIC_FIREBASE_APP_ID', process.env.EXPO_PUBLIC_FIREBASE_APP_ID),
   },
   googlePlacesApiKey: required('EXPO_PUBLIC_GOOGLE_PLACES_API_KEY', process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY),
+  /** Optional: wine search in the Cave add form is hidden when missing. */
+  wineApiKey: process.env.EXPO_PUBLIC_WINEAPI_KEY || null,
 };

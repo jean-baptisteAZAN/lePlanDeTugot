@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -17,8 +17,11 @@ import {
   setCellarDrunk,
   updateCellarItem,
 } from '@/features/cellar/api';
-import { type CellarSection, groupCellarItems } from '@/features/cellar/grouping';
+import { CategoryPicker } from '@/features/cellar/CategoryPicker';
+import { type CellarSection, collectCellarCategories, groupCellarItems } from '@/features/cellar/grouping';
 import { useCellar } from '@/features/cellar/useCellar';
+import { buildWineNote, getWineDetails, type WineSearchResult, wineApiEnabled } from '@/features/cellar/wineApi';
+import { WineSearchField } from '@/features/cellar/WineSearchField';
 import { notifyPartnerCellar } from '@/features/push/notifyPartner';
 import { useUsers } from '@/features/users/UsersProvider';
 import { colors, fonts, hardShadow, radius, spacing, stroke } from '@/theme';
@@ -31,7 +34,7 @@ const KIND_OPTIONS: readonly { value: CellarKind; label: string }[] = [
 
 const DETAILS_PLACEHOLDER = 'Détails (appellation, accord, note…)';
 
-type Draft = { name: string; kind: CellarKind; note: string };
+type Draft = { name: string; kind: CellarKind; category: string; note: string };
 
 export default function CaveScreen() {
   const { user } = useAuth();
@@ -39,24 +42,56 @@ export default function CaveScreen() {
   const { users, usersById } = useUsers();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<CellarKind>('vin');
+  const [category, setCategory] = useState('');
   const [note, setNote] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showDrunk, setShowDrunk] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>({ name: '', kind: 'vin', note: '' });
+  const [draft, setDraft] = useState<Draft>({ name: '', kind: 'vin', category: '', note: '' });
   const [savingEdit, setSavingEdit] = useState(false);
+  // Remounts the CategoryPicker so a category set by a wine pick shows as a chip.
+  const [categoryKey, setCategoryKey] = useState(0);
+  // Latest form values for async callbacks (wine details), and a token to ignore stale picks.
+  const formRef = useRef({ note, category });
+  formRef.current = { note, category };
+  const pickToken = useRef(0);
 
   const sections = useMemo(() => groupCellarItems(items, showDrunk), [items, showDrunk]);
+  const categories = useMemo(() => collectCellarCategories(items), [items]);
   const trimmedName = name.trim();
 
   function resetForm() {
     setName('');
     setKind('vin');
+    setCategory('');
     setNote('');
     setShowDetails(false);
     setAdding(false);
+    pickToken.current += 1;
+  }
+
+  function handleWinePick(result: WineSearchResult) {
+    setName(result.name.slice(0, CELLAR_NAME_MAX));
+    const region = result.region?.trim();
+    if (region && formRef.current.category.trim().length === 0) {
+      setCategory(region.slice(0, CELLAR_TEXT_MAX));
+      setCategoryKey((current) => current + 1);
+    }
+    const token = ++pickToken.current;
+    getWineDetails(result.id)
+      .then((details) => {
+        if (token !== pickToken.current || formRef.current.note.trim().length > 0) return;
+        const line = buildWineNote(details);
+        if (line.length === 0) return;
+        setNote(line);
+        setShowDetails(true);
+      })
+      .catch((cause: unknown) => {
+        // Name/category are already set; the note just stays empty.
+        console.warn('Wine details failed', cause);
+      });
   }
 
   async function handleAdd() {
@@ -64,7 +99,7 @@ export default function CaveScreen() {
     setSaving(true);
     try {
       const itemName = trimmedName.slice(0, CELLAR_NAME_MAX);
-      await createCellarItem({ name: itemName, kind, note: note.trim() || null });
+      await createCellarItem({ name: itemName, kind, category: category.trim() || null, note: note.trim() || null });
       if (user) {
         void notifyPartnerCellar(itemName, users, user.uid);
       }
@@ -85,7 +120,7 @@ export default function CaveScreen() {
   }
 
   function startEdit(item: CellarItem) {
-    setDraft({ name: item.name, kind: item.kind, note: item.note ?? '' });
+    setDraft({ name: item.name, kind: item.kind, category: item.category ?? '', note: item.note ?? '' });
     setEditingId(item.id);
   }
 
@@ -98,7 +133,12 @@ export default function CaveScreen() {
     if (savingEdit || draftName.length === 0) return;
     setSavingEdit(true);
     try {
-      await updateCellarItem(item.id, { name: draftName, kind: draft.kind, note: draft.note.trim() || null });
+      await updateCellarItem(item.id, {
+        name: draftName,
+        kind: draft.kind,
+        category: draft.category.trim() || null,
+        note: draft.note.trim() || null,
+      });
       setEditingId(null);
     } catch (cause) {
       console.warn('Cellar update failed', cause);
@@ -137,14 +177,25 @@ export default function CaveScreen() {
     return (
       <View style={styles.composer}>
         <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={setKind} />
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder="Nom"
-          placeholderTextColor={colors.inkFaint}
-          maxLength={CELLAR_NAME_MAX}
-          autoFocus
+        {kind === 'vin' && wineApiEnabled ? (
+          <WineSearchField value={name} onChangeText={setName} onPick={handleWinePick} autoFocus />
+        ) : (
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            placeholder="Nom"
+            placeholderTextColor={colors.inkFaint}
+            maxLength={CELLAR_NAME_MAX}
+            autoFocus
+          />
+        )}
+        <CategoryPicker
+          key={categoryKey}
+          value={category}
+          onChange={setCategory}
+          kind={kind}
+          existing={categories}
         />
         {showDetails ? (
           <TextInput
@@ -196,6 +247,12 @@ export default function CaveScreen() {
           placeholder="Nom"
           placeholderTextColor={colors.inkFaint}
           maxLength={CELLAR_NAME_MAX}
+        />
+        <CategoryPicker
+          value={draft.category}
+          onChange={(value) => setDraft((current) => ({ ...current, category: value }))}
+          kind={draft.kind}
+          existing={categories}
         />
         <TextInput
           style={[styles.input, styles.multiline]}
@@ -296,7 +353,7 @@ export default function CaveScreen() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
-        extraData={{ editingId, draft, savingEdit }}
+        extraData={{ editingId, draft, savingEdit, categories }}
         renderSectionHeader={({ section }) => renderSectionHeader(section)}
         renderItem={({ item }) => renderCard(item)}
       />
