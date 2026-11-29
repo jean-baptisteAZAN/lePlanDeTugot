@@ -14,6 +14,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
+import { deleteAllPlacePhotos } from '@/features/photos/api';
 import type { Place, PlaceInput } from '@/features/places/types';
 import { auth, db } from '@/lib/firebase';
 
@@ -58,6 +59,7 @@ export async function updatePlace(id: string, input: PlaceInput): Promise<void> 
 }
 
 export async function deletePlace(id: string): Promise<void> {
+  await deleteAllPlacePhotos(id);
   await deleteDoc(doc(db, 'places', id));
 }
 

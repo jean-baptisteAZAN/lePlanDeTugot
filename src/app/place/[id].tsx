@@ -7,6 +7,9 @@ import { CenteredMessage } from '@/components/CenteredMessage';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { placeCityId } from '@/features/cities/cities';
 import { useCities } from '@/features/cities/CitiesProvider';
+import { applyPhotoChanges } from '@/features/photos/api';
+import type { PhotoChanges } from '@/features/photos/types';
+import { usePlacePhotos } from '@/features/photos/usePlacePhotos';
 import { deletePlace, placeExists, updatePlace } from '@/features/places/api';
 import { PlaceForm } from '@/features/places/PlaceForm';
 import { usePlace, usePlaces } from '@/features/places/PlacesProvider';
@@ -48,6 +51,7 @@ export default function PlaceDetailScreen() {
   const [deleting, setDeleting] = useState(false);
   const [lookup, setLookup] = useState<LookupState>('checking');
   const found = place !== undefined;
+  const { photos } = usePlacePhotos(deleting ? undefined : id);
 
   useEffect(() => {
     setLookup('checking');
@@ -93,8 +97,12 @@ export default function PlaceDetailScreen() {
     setSearching(false);
   }
 
-  async function handleSubmit(input: PlaceInput) {
+  async function handleSubmit(input: PlaceInput, photoChanges: PhotoChanges) {
     await updatePlace(placeId, input);
+    if (photoChanges.added.length > 0 || photoChanges.removedIds.length > 0) {
+      const ok = await applyPhotoChanges(placeId, photoChanges);
+      if (!ok) Alert.alert('Oups', 'Certaines photos n’ont pas pu être ajoutées.');
+    }
     router.back();
   }
 
@@ -148,6 +156,7 @@ export default function PlaceDetailScreen() {
         onChangeLocation={() => setSearching(true)}
         onSubmit={handleSubmit}
         submitLabel="Enregistrer"
+        savedPhotos={photos}
         hasOtherRating={user ? hasOtherRating(place, user.uid) : false}
         ratingSummary={
           user ? <RatingsSummary place={place} myUid={user.uid} myValue={values.rating} users={users} /> : null

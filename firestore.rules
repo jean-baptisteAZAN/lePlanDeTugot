@@ -67,6 +67,19 @@ service cloud.firestore {
       allow delete: if isMember();
     }
 
+    match /places/{placeId}/photos/{photoId} {
+      allow read, delete: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['data', 'width', 'height', 'createdBy', 'createdAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 900000
+        && request.resource.data.width is number
+        && request.resource.data.height is number
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+    }
+
     match /cities/{cityId} {
       allow read: if isMember();
       allow create: if isMember()

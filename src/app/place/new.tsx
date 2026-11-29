@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { cityPushLabel } from '@/features/cities/cities';
 import { useCities } from '@/features/cities/CitiesProvider';
+import { applyPhotoChanges } from '@/features/photos/api';
+import type { PhotoChanges } from '@/features/photos/types';
 import { createPlace } from '@/features/places/api';
 import { suggestCategory } from '@/features/places/categories';
 import { PlaceForm } from '@/features/places/PlaceForm';
@@ -35,8 +38,12 @@ export default function NewPlaceScreen() {
     setSearching(false);
   }
 
-  async function handleSubmit(input: PlaceInput) {
+  async function handleSubmit(input: PlaceInput, photos: PhotoChanges) {
     const id = await createPlace(input, activeCity.id);
+    if (photos.added.length > 0) {
+      const ok = await applyPhotoChanges(id, photos);
+      if (!ok) Alert.alert('Oups', 'Certaines photos n’ont pas pu être ajoutées.');
+    }
     if (user) {
       void notifyPartner({ id, name: input.name, category: input.category }, users, user.uid, cityPushLabel(activeCity));
     }

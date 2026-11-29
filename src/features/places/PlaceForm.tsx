@@ -6,6 +6,14 @@ import { Button } from '@/components/Button';
 import { RatingStars } from '@/components/RatingStars';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Sticker, stickerTilt } from '@/components/Sticker';
+import { PhotosField } from '@/features/photos/PhotosField';
+import {
+  MAX_PHOTOS_PER_PLACE,
+  NO_PHOTO_CHANGES,
+  type PendingPhoto,
+  type PhotoChanges,
+  type PlacePhoto,
+} from '@/features/photos/types';
 import { CATEGORIES } from '@/features/places/categories';
 import type { PlaceInput, PlaceStatus } from '@/features/places/types';
 import { normalizePlaceInput, validatePlaceInput } from '@/features/places/validation';
@@ -20,14 +28,19 @@ type Props = {
   values: PlaceInput;
   onChange: (patch: Partial<PlaceInput>) => void;
   onChangeLocation: () => void;
-  onSubmit: (input: PlaceInput) => Promise<void>;
+  /** Photo edits are only passed when status is done (pending photos are dropped otherwise). */
+  onSubmit: (input: PlaceInput, photos: PhotoChanges) => Promise<void>;
   submitLabel: string;
   footer?: ReactNode;
   /** Partner (or legacy shared) rating exists, so the current user's rating is optional. */
   hasOtherRating?: boolean;
   /** Rendered under the rating stars when status is done (e.g. both ratings side by side). */
   ratingSummary?: ReactNode;
+  /** Already saved photos (detail screen only). */
+  savedPhotos?: PlacePhoto[];
 };
+
+const NO_SAVED_PHOTOS: PlacePhoto[] = [];
 
 export function PlaceForm({
   values,
@@ -38,8 +51,13 @@ export function PlaceForm({
   footer,
   hasOtherRating = false,
   ratingSummary,
+  savedPhotos = NO_SAVED_PHOTOS,
 }: Props) {
   const [submitting, setSubmitting] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
+  const isDone = values.status === 'done';
+  const uploading = submitting && isDone && pendingPhotos.length > 0;
 
   async function handleSubmit() {
     const input = normalizePlaceInput(values);
@@ -50,7 +68,9 @@ export function PlaceForm({
     }
     setSubmitting(true);
     try {
-      await onSubmit(input);
+      const photos: PhotoChanges =
+        input.status === 'done' ? { added: pendingPhotos, removedIds: removedPhotoIds } : NO_PHOTO_CHANGES;
+      await onSubmit(input, photos);
     } catch (error) {
       console.warn('Place save failed', error);
       Alert.alert('Oups', 'Enregistrement impossible, réessaie.');
@@ -102,7 +122,7 @@ export function PlaceForm({
       <Text style={styles.label}>Statut</Text>
       <SegmentedControl options={STATUS_OPTIONS} value={values.status} onChange={(status) => onChange({ status })} />
 
-      {values.status === 'done' ? (
+      {isDone ? (
         <>
           <Text style={styles.label}>Ta note</Text>
           <RatingStars value={values.rating} onChange={(rating) => onChange({ rating })} size={32} />
@@ -120,7 +140,28 @@ export function PlaceForm({
         multiline
       />
 
+      {isDone ? (
+        <>
+          <Text style={styles.label}>
+            Photos (optionnel){' '}
+            <Text style={styles.labelHint}>
+              {savedPhotos.filter((photo) => !removedPhotoIds.includes(photo.id)).length + pendingPhotos.length}/
+              {MAX_PHOTOS_PER_PLACE}
+            </Text>
+          </Text>
+          <PhotosField
+            saved={savedPhotos}
+            pending={pendingPhotos}
+            removedIds={removedPhotoIds}
+            onChangePending={setPendingPhotos}
+            onChangeRemovedIds={setRemovedPhotoIds}
+            disabled={submitting}
+          />
+        </>
+      ) : null}
+
       <Button label={submitLabel} onPress={handleSubmit} loading={submitting} style={styles.submit} />
+      {uploading ? <Text style={styles.uploading}>Envoi des photos…</Text> : null}
 
       {footer}
     </ScrollView>
@@ -153,6 +194,18 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 16,
     color: colors.ink,
+  },
+  labelHint: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    color: colors.inkMuted,
+  },
+  uploading: {
+    marginTop: spacing.sm,
+    textAlign: 'center',
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    color: colors.inkMuted,
   },
   multiline: {
     minHeight: 96,
