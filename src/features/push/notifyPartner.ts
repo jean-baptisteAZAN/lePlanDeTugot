@@ -78,3 +78,11 @@ export function notifyPartnerVideo(videoTitle: string, users: readonly AppUser[]
     data: { screen: 'videos' },
   }));
 }
+
+export function notifyPartnerFilm(filmTitle: string, users: readonly AppUser[], myUid: string): Promise<void> {
+  return sendToPartner(users, myUid, () => ({
+    title: 'Nouveau film à voir',
+    body: filmTitle,
+    data: { screen: 'videos' },
+  }));
+}

@@ -20,4 +20,6 @@ export const env = {
   googlePlacesApiKey: required('EXPO_PUBLIC_GOOGLE_PLACES_API_KEY', process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY),
   /** Optional: wine search in the Cave add form is hidden when missing. */
   wineApiKey: process.env.EXPO_PUBLIC_WINEAPI_KEY || null,
+  /** Optional: TMDB v4 read access token (or v3 api key); film search falls back to manual entry when missing. */
+  tmdbToken: process.env.EXPO_PUBLIC_TMDB_TOKEN || null,
 };

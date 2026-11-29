@@ -57,8 +57,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="videos"
         options={{
-          title: 'Vidéos',
-          tabBarIcon: ({ color, size }) => <Ionicons name="logo-youtube" size={size} color={color} />,
+          title: 'Médias',
+          tabBarIcon: ({ color, size }) => <Ionicons name="film-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
