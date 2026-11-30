@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b8p1njdui</task-id>
+<tool-use-id>toolu_01LXPwLL6QBoUrGrk9QcQHYu</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jean-baptisteazan-Documents-lePlanDeTurgot/89a4b5f7-31e6-4f88-b385-5f3b6ca498f7/tasks/b8p1njdui.output</output-file>
+<status>completed</status>
+<summary>Background command "Archive iOS Release build with Xcode" completed (exit code 0)</summary>
+</task-notification>
