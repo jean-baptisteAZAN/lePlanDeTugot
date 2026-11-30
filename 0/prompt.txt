@@ -1,0 +1,1 @@
+yes tu peux deploy les regles, et commit et push egalement, tu peux aussi lancer la creation de l'archive avec xcode pour que le build soit sur testflight ? j'aimerais egalement ajouter une feature avant cette release d'ajout d'une ou plusieurs photo optionnel quand on met un "fait" dans une acti, merci
