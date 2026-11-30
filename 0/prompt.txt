@@ -1,0 +1,20 @@
+fait: 
+
+<pasted_content id="53b2">
+À alléger
+
+1. Fusionner Liste et Carte dans un seul onglet « Lieux », avec un bouton pour basculer entre les deux vues. On passe de 5 à 4 onglets, ce qui laisse une place libre pour une vraie nouveauté.
+2. Sortir le bouton Déconnexion du header. Pour 2 utilisateurs, il ne sert presque jamais et prend une place en vue en permanence. On peut le ranger dans une petite feuille « Réglages », avec la ville et l'intro à revoir.
+3. Dé : fusionner Découverte et Recos. Les deux interrogent Google pour proposer un lieu nouveau. Un seul mode « Nouveau » suffirait (une source pour les lieux bien notés autour, une pour ceux qui ressemblent à vos 5★).
+4. Formulaire Cave : 5 champs, c'est lourd. Je garderais nom et type, et je regrouperais catégorie, accord et note dans un seul champ libre, ouvert seulement si on veut.
+5. Remplacer la poubelle par une case à cocher dans Balcon, Vidéos et Cave : « on en a parlé », « vu », « bu ». Les éléments cochés passent en bas ou dans un historique, au lieu de disparaître.
+
+À ajouter (par rapport effort / plaisir)
+
+Peu d'effort, gros effet
+- Push quand l'autre met un +1 (« Blandine est partante pour X »). Ça crée de l'échange sans travail en plus, puisque notifyPartner existe déjà.
+- Une note chacun sur les lieux faits, au lieu d'une note commune, avec les deux affichées côte à côte. Comparer vos avis, c'est drôle.
+- Pouvoir modifier les notes, vidéos et bouteilles.
+</pasted_content id="53b2">
+
+ tout d'un coup stp
