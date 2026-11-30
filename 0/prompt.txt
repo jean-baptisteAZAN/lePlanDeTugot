@@ -1,0 +1,128 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   - Make the couple app (the user and his girlfriend Blandine) cooler and more relevant.
+   - Requests in order:
+     - review features to add or lighten;
+     - implement all chosen items at once;
+     - deploy Firestore rules, commit, push, and upload an Xcode archive to TestFlight;
+     - add optional photos on "fait" places;
+     - selectable cave category (appellation/domaine) with create-new, using a public wine API if one exists;
+     - test wineapi.io with the user's key and integrate it;
+     - Vidéos tab becomes Médias, with films added;
+     - wine detail sheet on tap, with API details plus tasting info;
+     - use the TMDB token;
+     - new TestFlight build ("oui").
+
+2. Key Technical Concepts:
+   - Expo SDK 57, expo-router (tabs + modal Stack.Protected), TypeScript.
+   - Firebase JS SDK: Firestore on the Spark free plan, rules deployed via the CLI.
+   - Expo push via the `notifyPartner` pattern.
+   - "Carnet à tampons" design tokens.
+   - Per-user ratings map with field-path writes.
+   - Photos stored as base64 JPEG in a Firestore subcollection (no Storage, which needs the Blaze plan); expo-image-picker and expo-image-manipulator.
+   - wineapi.io (`X-API-Key`, 100 requests/day free, personal use).
+   - TMDB v3 `search/multi` with a Bearer read token, `language=fr-FR`.
+   - Xcode archive + `exportArchive` upload with `manageAppVersionAndBuildNumber`.
+   - Workflow: parallel subagents on disjoint files, no tests (user preference), lead writes the rules.
+
+3. Files and Code Sections:
+   - **`firestore.rules`** (heavily edited, deployed to project `leplandeturgot`)
+     - Places:
+       - `ratings` map validated by `isValidRatings` (keys limited to the 2 member UIDs, int 1–5);
+       - status todo → `rating == null` and `ratings` empty;
+       - status done → legacy `rating` int OR `ratings.size() >= 1`.
+     - `places/{id}/photos`: read/delete for members; create with keys `data, width, height, createdBy, createdAt`, `data` ≤ 900000.
+     - `notes`: `done` field; update limited to `title`, `done` (`isValidNote`).
+     - `videos`: `seen` field; update limited to `title`, `comment`, `seen` (`isValidVideoEditable`).
+     - `films`:
+       - create keys: `tmdbId, mediaType, title, year, posterUrl, overview, comment, seen, createdBy, createdAt`;
+       - update limited to `title`, `comment`, `seen` (`isValidFilmEditable`).
+     - `cellar`:
+       - create keys add `drunk`, `wineApiId`, `wine`;
+       - update `affectedKeys().hasOnly(['name','kind','category','note','drunk','wineApiId','wine','createdBy'])`;
+       - `isValidCellarEditable` checks name, kind, note, category ≤ 500, drunk bool, wineApiId ≤ 100, wine is a map.
+     - Member UIDs: `REDACTED`, `G1nr3j7i3yPMVuzlnbpP6ix6J8L2`.
+   - **`firebase.json`** (`{"firestore":{"rules":"firestore.rules"}}`) and **`.firebaserc`** (default `leplandeturgot`): new files.
+   - **`src/components/CheckBox.tsx`** (mine): props `checked`, `onPress`, `accessibilityLabel`; mint background when checked.
+   - **`src/features/places/PlacesMap.tsx`**: my fix uses `roundedScore(place) ?? 0` imported from `@/features/places/ratings`.
+   - **Refonte agent work**:
+     - `(tabs)/index.tsx`: Lieux tab with list/map toggle; `map.tsx` deleted.
+     - `settings.tsx`: Réglages modal (logout, city, intro replay); `(tabs)/_layout.tsx` has a gear icon.
+     - `place/random.tsx` + `NewPlacesPanel.tsx`: dice modes are "Nos idées" | "Nouveau"; `RecosPanel` deleted.
+     - Cave / Balcon / Vidéos: checkboxes with `CollapsibleHeader.tsx`, inline edits.
+     - Places:
+       - `ratings.ts` helpers: `myRating`, `partnerRating`, `placeScore`, `roundedScore`, `hasOtherRating`;
+       - `RatingsSummary.tsx`;
+       - `notifyPartnerPlusOne` push;
+       - recos source threshold: score ≥ 4.5.
+   - **Photos**:
+     - `src/features/photos/*`: `types`, `compress`, `api`, `usePlacePhotos`, `pickPhotos`, `PhotosField`, `PhotoStrip`, `PhotoViewer`;
+     - wired into `PlaceForm`, `new.tsx`, `[id].tsx`; `deletePlace` deletes photos first;
+     - `app.json` expo-image-picker plugin with French permissions, `microphonePermission: false`.
+   - **Cave**:
+     - `CategoryPicker.tsx`, `appellations.ts` (283 entries), `normalize.ts`, `grouping.ts` (`collectCellarCategories`, accent-insensitive merge);
+     - `wineApi.ts`, `useWineSearch.ts`, `WineSearchField.tsx`;
+     - `src/app/cellar/[id].tsx` wine sheet modal (registered in `src/app/_layout.tsx`), `WineSheet.tsx`, `CellarEditForm.tsx`, `tasting.ts` (local tips labelled "Conseils de l'appli");
+     - `api.ts` has `linkCellarWine(id, wineApiId, wine)`; the `wine` snapshot map is saved on create.
+   - **Médias**:
+     - `(tabs)/videos.tsx` is now `MediasScreen` (route name still `videos`) with a Vidéos | Films segment;
+     - `src/features/videos/VideosPanel.tsx`;
+     - `src/features/films/{api,useFilms,tmdb,useFilmSearch,FilmComposer,FilmsPanel}.ts(x)`;
+     - `notifyPartnerFilm`.
+   - **`src/lib/env.ts`**: optional `wineApiKey` and `tmdbToken`.
+   - **`.env.example`**: empty `EXPO_PUBLIC_WINEAPI_KEY=` and `EXPO_PUBLIC_TMDB_TOKEN=` lines.
+   - **`.env.local`** (gitignored): holds `EXPO_PUBLIC_WINEAPI_KEY` and `EXPO_PUBLIC_TMDB_TOKEN`.
+   - **ExportOptions plist** at the scratchpad `/private/tmp/claude-501/-Users-jean-baptisteazan-Documents-lePlanDeTurgot/89a4b5f7-31e6-4f88-b385-5f3b6ca498f7/scratchpad/ExportOptions.plist`:
+     - `method` app-store-connect, `destination` upload, `teamID` NZMKNK8FPD;
+     - automatic signing, `manageAppVersionAndBuildNumber` true, `testFlightInternalTestingOnly` true.
+   - **Memory**: `project_leplandeturgot_v1.md` updated to say they are now a couple and to list the tabs.
+
+4. Errors and fixes:
+   - **Leftover `place.rating` on the map** (agent conflict): fixed with `roundedScore`.
+   - **Hook rewrite on Bash** (auto-mode classifier): re-issued the exact command.
+   - **Open Food Facts search**: returned 503 and `categories_tags` errors; the `categories` field worked but results were sparse, so I dropped it.
+   - **iTunes movie search**: returns 0 results, so I switched to TMDB.
+   - **TestFlight processing status**: can't be verified without the App Store Connect Issuer ID.
+   - **Harmless warnings**: dSYM upload warnings, and the iOS 27 SDK requirement from April 2027.
+
+5. Problem Solving:
+   - Commits pushed to main: 198cf1a (refonte), 42bba87 (photos), 5ae77bd (cave category + wine search), cf32c41 (Médias), 123725e (wine sheet).
+   - Rules deployed after each feature.
+   - Two TestFlight uploads succeeded: 20:26, and the latest at 21:32 on 2026-11-29.
+   - Native prebuild + pod install were done for the photo deps; no new native deps since then.
+
+6. All user messages:
+   - "Ose le projet actuel, regarde un peu toutes les fonctionnalités et dis-moi quelles sont les fonctionnalités que tu verrais en plus ou en moins. Le but, c'est qu'on ait une appli pour moi et ma copine, encore plus cool et pertinente..."
+   - "fait: [pasted list of À alléger 1-5 + push +1, note chacun, modifier] tout d'un coup stp"
+   - "Check whether the 5 background agents finished; if all done, run typecheck and integrate." (scheduled wakeup prompt)
+   - "yes tu peux deploy les regles, et commit et push egalement, tu peux aussi lancer la creation de l'archive avec xcode pour que le build soit sur testflight ? j'aimerais egalement ajouter une feature avant cette release d'ajout d'une ou plusieurs photo optionnel quand on met un "fait" dans une acti, merci"
+   - "tas add la features des photos par activité ?"
+   - "on est bon ? l'archive est sur testflight?"
+   - "fais maintenant en sorte que lorsque l'on ajoute une bouteille dans la cave, le domaine ou l'appelation etc.. soit une categorie selectionnable (on peut en cree une nouvelle si besoin) stp. . ne fais cela que si ya pas d'api publique de listing des vins qu'on pourrait use pour avoir une recherche intelligente stp, ca serait le mieux"
+   - "et wineapi.io ? si je cree un compte"
+   - "tst la avec cette clé api: [wineapi key] https://wineapi.io/docs/"
+   - "l'onglet vidéos devienne l'onglet médias et qu'on puisse y ajouter des films"
+   - "et faut aussi que lorsque l'on clique sur un vin, on ait sa fiche avec les details renvoyés par l'api de dispo pas les details de dev, mais plus les etapes de degust, de l'historique si ya etc.. ya un endpt pour le Get wine details"
+   - "voici le token read access tmdb: [token]"
+   - "oui" (to launching the archive and TestFlight upload)
+
+7. Pending Tasks:
+   - None explicitly outstanding. The latest TestFlight upload just succeeded; I still need to report it to the user.
+   - Nothing has been tested on a device yet.
+
+8. Current Work:
+   - The last action was the background archive and upload for the new build: Médias with TMDB films, cave category, wine search, wine sheet.
+   - Output: "ARCHIVE_OK / exit 0 / ** ARCHIVE SUCCEEDED ** / Progress 95 %: Upload succeeded. / ** EXPORT SUCCEEDED **".
+
+9. Optional Next Step:
+   - Tell the user (in French, caveman style) that the build was uploaded successfully at 21:32 and will appear in TestFlight after Apple's processing, roughly 10–30 minutes.
+   - Things to test on the device: Médias/films search, wine search and wine sheet, the category picker, photos, ratings for both of them, the +1 push.
+   - Don't start any new work without a user request.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/jean-baptisteazan/.claude/projects/-Users-jean-baptisteazan-Documents-lePlanDeTurgot/89a4b5f7-31e6-4f88-b385-5f3b6ca498f7.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
