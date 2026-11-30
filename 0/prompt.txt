@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>br33jht6s</task-id>
+<tool-use-id>toolu_019WqgQWhhjHqzBnSGmLreLh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jean-baptisteazan-Documents-lePlanDeTurgot/89a4b5f7-31e6-4f88-b385-5f3b6ca498f7/tasks/br33jht6s.output</output-file>
+<status>completed</status>
+<summary>Background command "Archive Release build and upload to TestFlight" completed (exit code 0)</summary>
+</task-notification>
