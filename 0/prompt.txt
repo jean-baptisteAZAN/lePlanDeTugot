@@ -1,0 +1,1 @@
+fais maintenant en sorte que lorsque l'on ajoute une bouteille dans la cave, le domaine ou l'appelation etc.. soit une categorie selectionnable (on peut en cree une nouvelle si besoin) stp. . ne fais cela que si ya pas d'api publique de listing des vins qu'on pourrait use pour avoir une recherche intelligente stp, ca serait le mieux
