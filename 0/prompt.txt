@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>a3f5231edf008a76f</task-id>
+<tool-use-id>toolu_01GiPSk872b1RnUg9ynqmhNg</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jean-baptisteazan-Documents-lePlanDeTurgot/89a4b5f7-31e6-4f88-b385-5f3b6ca498f7/tasks/a3f5231edf008a76f.output</output-file>
+<status>completed</status>
+<summary>Agent "Merge Liste/Carte + Réglages" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>This agent's report was delivered to you as a message from "a3f5231edf008a76f" (its SubagentHandback call). Read it there; it is not repeated here.
+</result>
+<usage><subagent_tokens>68594</subagent_tokens><tool_uses>12</tool_uses><duration_ms>83089</duration_ms></usage>
+</task-notification>
