@@ -1,0 +1,1 @@
+et faut aussi que lorsque l'on clique sur un vin, on ait sa fiche avec les details renvoyés par l'api de dispo pas les details de dev, mais plus les etapes de degust, de l'historique si ya etc.. ya un endpt pour le Get wine details
